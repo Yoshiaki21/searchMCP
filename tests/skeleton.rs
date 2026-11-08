@@ -16,7 +16,6 @@ fn test_config(dir: &std::path::Path) -> Config {
     Config {
         bind: "127.0.0.1:0".parse().unwrap(),
         data_dir: dir.to_path_buf(),
-        exa_api_key: None,
         admin_password: None,
     }
 }
@@ -115,11 +114,14 @@ async fn stale_reservations_are_cleared() {
 #[tokio::test]
 async fn healthz_returns_ok_without_auth() {
     let dir = tempfile::tempdir().unwrap();
-    let state = AppState {
-        config: Arc::new(test_config(dir.path())),
-        db: Db::open_in_memory().unwrap(),
-        clock: Arc::new(SystemClock),
-    };
+    let state = AppState::new(
+        test_config(dir.path()),
+        Db::open_in_memory().unwrap(),
+        Arc::new(SystemClock),
+        searchmcp::providers::build_registry(reqwest::Client::new()),
+        Default::default(),
+        tokio_util::sync::CancellationToken::new(),
+    );
     let res = app::router(state)
         .oneshot(Request::get("/healthz").body(Body::empty()).unwrap())
         .await

@@ -1,9 +1,12 @@
 //! 既定値の投入。起動のたびに `INSERT OR IGNORE` で流すので、WebUIで変更した値は上書きしない。
 //! 新しい設定キーを足したときも、既存のDBに既定値が自動で入る。
+//! プロバイダ固有の既定値（設定・単価表）は各プロバイダの実装が持つ（`providers::all_defaults`）。
 
 use anyhow::Result;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
+
+use crate::providers;
 
 /// グローバル設定の既定値（指示書 7.1, 7.3, 8, 9章）
 pub fn default_settings() -> Vec<(&'static str, Value)> {
@@ -23,34 +26,6 @@ pub fn default_settings() -> Vec<(&'static str, Value)> {
     ]
 }
 
-/// Exa のプロバイダ設定の既定値（指示書 6章, 11章）
-pub fn default_exa_config() -> Value {
-    json!({
-        "base_url": "https://api.exa.ai",
-        "default_results": 5,
-        "max_results": 10,
-        "max_chars_per_result": 2000,
-        "request_timeout_secs": 30,
-        "fresh_max_age_hours": 24,
-        "research_timeout_secs": 60,
-        "research_max_additional_queries": 3,
-        "fetch_max_urls": 5,
-        "fetch_default_chars": 3000,
-        "fetch_max_chars": 10000
-    })
-}
-
-/// Exa の単価表の既定値（指示書 5.2節、2026-11-08 に公式料金ページで確認）。
-/// (item, per_units, price_micros, included_results)
-pub const EXA_PRICES: &[(&str, i64, i64, Option<i64>)] = &[
-    ("search_lite", 1000, 4_000_000, Some(10)),
-    ("search_auto", 1000, 7_000_000, Some(10)),
-    ("search_deep", 1000, 12_000_000, Some(10)),
-    ("extra_result", 1000, 1_000_000, None),
-    ("summary", 1000, 1_000_000, None),
-    ("contents_page", 1000, 1_000_000, None),
-];
-
 pub fn seed(conn: &mut Connection) -> Result<()> {
     let tx = conn.transaction()?;
     for (key, value) in default_settings() {
@@ -59,18 +34,21 @@ pub fn seed(conn: &mut Connection) -> Result<()> {
             params![key, value.to_string()],
         )?;
     }
-    tx.execute(
-        "INSERT OR IGNORE INTO providers (id, config) VALUES ('exa', ?1)",
-        params![default_exa_config().to_string()],
-    )?;
-    merge_missing_config_keys(&tx, "exa", &default_exa_config())?;
-    for (item, per_units, price, included) in EXA_PRICES {
+    for p in providers::all_defaults() {
+        let config = serde_json::to_value(&p.config)?;
         tx.execute(
-            "INSERT OR IGNORE INTO price_items
-               (provider_id, item, per_units, price_micros, currency, included_results)
-             VALUES ('exa', ?1, ?2, ?3, 'USD', ?4)",
-            params![item, per_units, price, included],
+            "INSERT OR IGNORE INTO providers (id, config) VALUES (?1, ?2)",
+            params![p.id, config.to_string()],
         )?;
+        merge_missing_config_keys(&tx, p.id, &config)?;
+        for (item, per_units, price, currency, included) in &p.prices {
+            tx.execute(
+                "INSERT OR IGNORE INTO price_items
+                   (provider_id, item, per_units, price_micros, currency, included_results)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![p.id, item, per_units, price, currency, included],
+            )?;
+        }
     }
     tx.commit()?;
     Ok(())

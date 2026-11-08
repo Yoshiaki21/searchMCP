@@ -1,4 +1,9 @@
 pub mod app;
+pub mod auth;
+pub mod cli;
 pub mod clock;
 pub mod config;
 pub mod db;
+pub mod mcp;
+pub mod providers;
+pub mod service;

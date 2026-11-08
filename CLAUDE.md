@@ -59,7 +59,15 @@
 | ルーティング・共有状態 | `src/app.rs`（`AppState`, `router`） |
 | 時刻の注入（テスト用） | `src/clock.rs`（`Clock` trait、`ManualClock`） |
 | 起動処理 | `src/main.rs`（仮押さえの掃除、graceful shutdown） |
-| 結合テスト | `tests/` |
+| プロバイダの共通型・trait・単価計算 | `src/providers/mod.rs` |
+| Exa固有の処理（lite対応パラメータ一覧、エラー判定、単価の既定値） | `src/providers/exa.rs` |
+| ツール呼び出しの流れ（状態確認→引数正規化→プロバイダ呼び出し） | `src/service.rs` |
+| MCPツール定義・tools/list の絞り込み | `src/mcp/mod.rs` |
+| LLM向けの返り値の整形 | `src/mcp/format.rs` |
+| `/mcp` の認証（Bearer / URLトークン） | `src/app.rs`, `src/auth/mod.rs` |
+| クライアント管理CLI（`searchmcp client add/list/rotate`） | `src/cli.rs`, `src/config.rs` |
+| クライアント・プロバイダ・設定のDBアクセス | `src/db/clients.rs`, `src/db/providers.rs` |
+| 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs` |
 
 ### 4. 設計方針・規約
 （命名規則、レイヤー分離の考え方、避けているパターンなど）
@@ -67,12 +75,16 @@
 - 金額は内部ではマイクロドル（i64）で持つ（浮動小数の誤差を避けるため）
 - Exa固有のコードは `src/providers/exa.rs` の外に出さない（プロバイダを追加しやすくするため）
 - 課金の判断: プロバイダは `BillingHint` だけを返し、課金扱いにするかは使用量管理層が設定を見て決める
+- プロバイダの既定値（設定・単価表）も各プロバイダ実装が持ち、`db/defaults.rs` は `providers::all_defaults()` を流すだけ（Exa固有の値を外に出さないため）
+- APIキーの環境変数による上書き（`EXA_API_KEY`）は起動時に1回だけ読み、`SearchService` に渡す（テストで環境変数を触らないため）
+- ツールエラーは MCP のプロトコルエラーではなく `CallToolResult::error`（isError）で返す（LLM が読めるように）
 
 ### 5. よく使うコマンド
 （ビルド、テスト、起動などの決まり文句）
 
 ```bash
 cargo run -- --bind 127.0.0.1:8787 --data-dir ./data   # 起動
+cargo run -- --data-dir ./data client add opencode      # クライアント作成（トークンを表示）
 cargo test                                              # テスト
 cargo clippy --all-targets && cargo fmt --check         # CIと同じチェック
 ```
@@ -81,6 +93,9 @@ cargo clippy --all-targets && cargo fmt --check         # CIと同じチェッ�
 （ハマりやすい点、あえてやっていないことなど）
 
 - テストで実際のExa APIを叩かない（wiremock を使う）
+- rmcp の Host ヘッダ検証は無効化している（LAN内からIP/ホスト名で接続するため。トークン認証で代替）
+- `/mcp/<token>` はハンドラ内でURIを `/mcp` に書き換えてから rmcp に渡す（トークンをログに残さないため）
+- ログは stderr に出す（CLIの出力と混ざらないため）
 - Exaに送る `type` は `lite` / `auto` / `deep` のみ。`livecrawl` / `numSentences` / `highlightsPerUrl` / `start|endCrawlDate` は送らない
 
 ### 7. 変更履歴（任意）

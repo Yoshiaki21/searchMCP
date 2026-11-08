@@ -1,7 +1,9 @@
 //! SQLite アクセス。接続1本を Mutex で守り、ブロッキング処理は `spawn_blocking` で実行する。
 
+pub mod clients;
 pub mod defaults;
 pub mod migrations;
+pub mod providers;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};

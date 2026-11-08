@@ -255,8 +255,10 @@ pub trait SearchProvider: Send + Sync {
     /// 実際に使う検索タイプを決め（事前の振り替えを含む）、見積もりを出す
     fn prepare_search(&self, req: &SearchRequest, prices: &PriceTable) -> Result<PreparedCall, ProviderError>;
     fn prepare_fetch(&self, req: &FetchRequest, prices: &PriceTable) -> Result<PreparedCall, ProviderError>;
-    async fn search(&self, call: &PreparedCall, timeout: Duration) -> Result<SearchOutcome, ProviderError>;
-    async fn fetch(&self, call: &PreparedCall, timeout: Duration) -> Result<FetchOutcome, ProviderError>;
+    fn api_key_env(&self) -> &'static str;   // 例: "EXA_API_KEY"
+    // CallContext = { api_key, base_url, timeout }（WebUIで変更できるので呼び出しごとに渡す）
+    async fn search(&self, ctx: &CallContext, req: &SearchRequest, call: &PreparedCall) -> Result<SearchOutcome, ProviderError>;
+    async fn fetch(&self, ctx: &CallContext, req: &FetchRequest, call: &PreparedCall) -> Result<FetchOutcome, ProviderError>;
     /// 事後の振り替え: エラーが「パラメータ非対応」なら、代わりに送るリクエストを返す
     fn reroute_after_error(&self, req: &SearchRequest, failed: &PreparedCall, err: &ProviderError, prices: &PriceTable) -> Option<PreparedCall>;
 }
