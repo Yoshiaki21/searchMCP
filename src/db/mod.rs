@@ -2,6 +2,7 @@
 
 pub mod clients;
 pub mod defaults;
+pub mod history;
 pub mod migrations;
 pub mod providers;
 

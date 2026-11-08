@@ -5,5 +5,7 @@ pub mod clock;
 pub mod config;
 pub mod db;
 pub mod mcp;
+pub mod notify;
 pub mod providers;
 pub mod service;
+pub mod usage;

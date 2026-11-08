@@ -191,8 +191,10 @@ CREATE TABLE sessions (
 補足:
 
 - **月次・日次の使用額** = `usage_daily` の期間内の合計 ＋ `reservations` の合計。月次の期間は「設定したタイムゾーンで、リセット日（その月に存在しない日なら月末）から次のリセット日の前日まで」
-- **Deep の日次回数** = その日の `usage_daily` の deep の `request_count` ＋ deep の仮押さえ件数
-- **分あたりの回数**はメモリ上のスライディングウィンドウで数える（再起動すると0に戻るが、暴走を止める用途には十分）。リミットで拒否したリクエストも回数に含める
+- **Deep の日次回数** = その日の `usage_daily.research_count` の合計 ＋ `is_research = 1` の仮押さえ件数
+- **分あたりの回数**はメモリ上のスライディングウィンドウで数える（再起動すると0に戻るが、暴走を止める用途には十分）。受け付けたリクエストだけを数える（段階4で変更: 拒否分を数えると「N秒後まで使えない」が不正確になるため）。事後の振り替えの再送は数えない
+- **マイグレーション v2**（段階4で追加）: `usage_daily.research_count` と `reservations.is_research`。Deep回数を検索タイプ名（`deep`）ではなく検索モードで数えるため
+- **履歴の状態**: `ok` / `provider_error` / `limit_rejected` / `auth_error` に加え、引数の誤りでプロバイダを呼ばなかった場合の `invalid_request` を追加
 - ログインの試行回数もメモリ上で数える（IPごと）
 
 ## 4. trait と共通型
@@ -283,7 +285,7 @@ call_tool → 緊急停止 / クライアントの一時停止 / ツールが有
   → 履歴とイベント（warnings、しきい値到達）を記録 → LLM向けのテキストを整形（notices を先頭に付ける）
 ```
 
-- `Notifier` trait（`notify/`）: `async fn emit(&self, Event)`。初期実装は `DbNotifier`（events テーブルに書く）。将来 Matrix を足すときは、`Vec<Box<dyn Notifier>>` に追加するだけで済む
+- `EventHub::emit(Event)`（`notify/`）: events テーブルへの記録と重複の抑制（同じキーを期間内は回数だけ増やす）を行い、新しいイベントだけを登録済みの `Notifier`（外部の通知先）へ転送する。将来 Matrix を足すときは `Notifier` を実装して `with_sink` で登録するだけで済む
 - 7.1節の「プロバイダ別月次予算」は providers テーブルに持つ
 
 ## 6. ディレクトリ構成（予定）

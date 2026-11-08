@@ -112,14 +112,43 @@ impl TestApp {
         ClientConfig::default().serve(transport).await.unwrap()
     }
 
-    pub async fn exec(&self, sql: &'static str) {
+    pub async fn exec(&self, sql: impl Into<String>) {
+        let sql = sql.into();
         self.db
             .call(move |c| {
-                c.execute_batch(sql)?;
+                c.execute_batch(&sql)?;
                 Ok(())
             })
             .await
             .unwrap();
+    }
+
+    /// 1行1列の整数を返すクエリ
+    pub async fn int(&self, sql: impl Into<String>) -> i64 {
+        let sql = sql.into();
+        self.db
+            .call(move |c| {
+                Ok(c.query_row(&sql, [], |r| r.get::<_, Option<i64>>(0))?
+                    .unwrap_or(0))
+            })
+            .await
+            .unwrap()
+    }
+
+    /// 1行1列の文字列を返すクエリ
+    pub async fn text(&self, sql: impl Into<String>) -> Option<String> {
+        let sql = sql.into();
+        self.db
+            .call(move |c| Ok(c.query_row(&sql, [], |r| r.get::<_, Option<String>>(0))?))
+            .await
+            .unwrap()
+    }
+
+    pub async fn set_setting(&self, key: &str, json_value: &str) {
+        self.exec(format!(
+            "UPDATE settings SET value = '{json_value}' WHERE key = '{key}'"
+        ))
+        .await;
     }
 
     /// モックの Exa が受け取ったリクエスト本文（JSON）

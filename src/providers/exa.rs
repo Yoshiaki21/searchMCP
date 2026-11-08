@@ -102,11 +102,10 @@ impl ExaProvider {
         // ハイライトの長さは maxCharacters で指定する（numSentences / highlightsPerUrl は使わない）
         contents.insert("highlights".into(), json!({ "maxCharacters": max_chars }));
         contents.insert("text".into(), json!({ "maxCharacters": max_chars }));
-        if req.mode() == SearchMode::Fresh {
-            // 本文の新しさは maxAgeHours で指定する（livecrawl は使わない）
-            if let Some(h) = req.max_age_hours {
-                contents.insert("maxAgeHours".into(), json!(h.min(MAX_AGE_HOURS_LIMIT)));
-            }
+        // 本文の新しさは maxAgeHours で指定する（livecrawl は使わない）。
+        // lite は受け付けないので、Standard で指定された場合は事前の振り替えで auto になる
+        if let Some(h) = req.max_age_hours {
+            contents.insert("maxAgeHours".into(), json!(h.min(MAX_AGE_HOURS_LIMIT)));
         }
         body.insert("contents".into(), Value::Object(contents));
         if req.mode() == SearchMode::Research && !req.additional_queries.is_empty() {
@@ -630,9 +629,28 @@ mod tests {
     }
 
     #[test]
+    fn standard_with_lite_unsupported_param_is_prerouted_to_auto() {
+        let p = ExaProvider::new(reqwest::Client::new());
+        let r = req(SearchMode::Standard); // max_age_hours = Some(24)
+        let call = p.prepare_search(&r, &prices()).unwrap();
+        assert_eq!(call.search_type, "auto");
+        assert_eq!(
+            call.reroute,
+            Some(Reroute {
+                kind: RerouteKind::Pre,
+                params: vec!["contents.maxAgeHours".into()]
+            })
+        );
+        // 見積もりは実際に使う auto の単価
+        assert_eq!(call.estimate.micros, 7000);
+        assert_eq!(call.body["type"], "auto");
+    }
+
+    #[test]
     fn standard_uses_lite_and_body_is_lite_compatible() {
         let p = ExaProvider::new(reqwest::Client::new());
         let mut r = req(SearchMode::Standard);
+        r.max_age_hours = None;
         r.include_domains = vec!["docs.rs".into()];
         r.start_published_date = Some("2026-01-01".into());
         let call = p.prepare_search(&r, &prices()).unwrap();
@@ -670,6 +688,7 @@ mod tests {
     #[test]
     fn extra_results_are_charged() {
         let mut r = req(SearchMode::Standard);
+        r.max_age_hours = None;
         r.num_results = 15;
         let call = ExaProvider::new(reqwest::Client::new())
             .prepare_search(&r, &prices())

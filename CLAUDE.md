@@ -61,13 +61,18 @@
 | 起動処理 | `src/main.rs`（仮押さえの掃除、graceful shutdown） |
 | プロバイダの共通型・trait・単価計算 | `src/providers/mod.rs` |
 | Exa固有の処理（lite対応パラメータ一覧、エラー判定、単価の既定値） | `src/providers/exa.rs` |
-| ツール呼び出しの流れ（状態確認→引数正規化→プロバイダ呼び出し） | `src/service.rs` |
+| ツール呼び出しの流れ（状態確認→仮押さえ→呼び出し→確定/解放→履歴→イベント、事後の振り替え） | `src/service/mod.rs` |
+| ツール引数の正規化・上限 | `src/service/args.rs` |
+| リミット判定・仮押さえ・確定・警告しきい値 | `src/usage/mod.rs`（`Ledger`） |
+| 日次・月次の境界（タイムゾーン・リセット日） | `src/usage/period.rs` |
+| イベント発行・重複抑制・通知先の追加 | `src/notify/mod.rs`（`EventHub::emit`、通知先は `Notifier` を実装して `with_sink`） |
+| 検索履歴の書き込み・保持期間での削除 | `src/db/history.rs` |
 | MCPツール定義・tools/list の絞り込み | `src/mcp/mod.rs` |
 | LLM向けの返り値の整形 | `src/mcp/format.rs` |
 | `/mcp` の認証（Bearer / URLトークン） | `src/app.rs`, `src/auth/mod.rs` |
 | クライアント管理CLI（`searchmcp client add/list/rotate`） | `src/cli.rs`, `src/config.rs` |
 | クライアント・プロバイダ・設定のDBアクセス | `src/db/clients.rs`, `src/db/providers.rs` |
-| 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs` |
+| 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs`, `tests/usage_limits.rs` |
 
 ### 4. 設計方針・規約
 （命名規則、レイヤー分離の考え方、避けているパターンなど）
@@ -78,6 +83,11 @@
 - プロバイダの既定値（設定・単価表）も各プロバイダ実装が持ち、`db/defaults.rs` は `providers::all_defaults()` を流すだけ（Exa固有の値を外に出さないため）
 - APIキーの環境変数による上書き（`EXA_API_KEY`）は起動時に1回だけ読み、`SearchService` に渡す（テストで環境変数を触らないため）
 - ツールエラーは MCP のプロトコルエラーではなく `CallToolResult::error`（isError）で返す（LLM が読めるように）
+- 仮押さえの判定と記録は1回の `Db::call` 内で行う。DB接続1本の Mutex で直列化されるので別のロックは持たない
+- Deep回数は検索タイプ名ではなく「検索モード Research か」で数える（`usage_daily.research_count` / `reservations.is_research`。使用量管理層にプロバイダ固有の名前を持ち込まないため）
+- 分あたりの回数はメモリ上で数え、受け付けたリクエストだけを数える（拒否分を数えると「N秒後」が不正確になるため）。事後の振り替えの再送も数えない
+- 一時停止・緊急停止・無効ツールの拒否は履歴に `limit_rejected`、引数の誤りは `invalid_request` として記録する
+- 履歴・イベントの書き込み失敗はツール呼び出しを止めない（ログに出すだけ）
 
 ### 5. よく使うコマンド
 （ビルド、テスト、起動などの決まり文句）

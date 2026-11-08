@@ -132,6 +132,7 @@ async fn mcp_url_token(
 
 async fn forward_to_mcp(state: AppState, token: Option<String>, mut req: Request) -> Response {
     let Some(token) = token else {
+        state.service.record_auth_error("トークンなし").await;
         return unauthorized();
     };
     match auth::authenticate(&state.db, &token).await {
@@ -142,7 +143,10 @@ async fn forward_to_mcp(state: AppState, token: Option<String>, mut req: Request
                 Err(never) => match never {},
             }
         }
-        Ok(None) => unauthorized(),
+        Ok(None) => {
+            state.service.record_auth_error("不正なトークン").await;
+            unauthorized()
+        }
         Err(e) => {
             tracing::error!(error = %e, "authentication lookup failed");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()

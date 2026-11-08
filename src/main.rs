@@ -69,6 +69,24 @@ async fn serve(config: Config, db: Db) -> Result<()> {
         shutdown.clone(),
     );
 
+    // 保持期間を過ぎた履歴の削除（起動時と1時間ごと）
+    let purge_service = state.service.clone();
+    let purge_stop = shutdown.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(3600));
+        loop {
+            tokio::select! {
+                _ = tick.tick() => {}
+                _ = purge_stop.cancelled() => break,
+            }
+            match purge_service.purge_history().await {
+                Ok((0, 0)) => {}
+                Ok((r, e)) => tracing::info!(requests = r, events = e, "purged expired history"),
+                Err(e) => tracing::error!(error = %e, "failed to purge history"),
+            }
+        }
+    });
+
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await
         .with_context(|| format!("binding {}", config.bind))?;

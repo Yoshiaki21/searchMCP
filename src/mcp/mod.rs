@@ -15,9 +15,6 @@ use serde_json::{Value, json};
 use crate::auth::AuthedClient;
 use crate::service::{Caller, FetchArgs, SearchArgs, SearchService, ToolKind};
 
-/// 段階4（使用量とリミット）まで公開しないツール。Deep 回数リミットと一緒に有効化する
-const NOT_YET_AVAILABLE: &[ToolKind] = &[ToolKind::WebResearch];
-
 #[derive(Clone)]
 pub struct McpServer {
     service: Arc<SearchService>,
@@ -151,7 +148,6 @@ impl ServerHandler for McpServer {
             .await
             .map_err(|e| ErrorData::internal_error(e.to_string(), None))?
             .into_iter()
-            .filter(|t| !NOT_YET_AVAILABLE.contains(t))
             .map(tool_definition)
             .collect();
         Ok(ListToolsResult::with_all_items(tools))
@@ -163,9 +159,7 @@ impl ServerHandler for McpServer {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let caller = caller_from(&ctx)?;
-        let Some(kind) =
-            ToolKind::from_name(&request.name).filter(|k| !NOT_YET_AVAILABLE.contains(k))
-        else {
+        let Some(kind) = ToolKind::from_name(&request.name) else {
             return Ok(tool_error(format!(
                 "Unknown tool '{}'. Do not call it again.",
                 request.name
