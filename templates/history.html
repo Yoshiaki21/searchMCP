@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <form method="get" action="/history" class="filters">
+    <label>クライアント
+      <select name="client"><option value="">すべて</option>
+      {% for o in clients %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>開始日 <input type="date" name="from" value="{{ from }}"></label>
+    <label>終了日 <input type="date" name="to" value="{{ to }}"></label>
+    <label>状態
+      <select name="status"><option value="">すべて</option>
+      {% for o in statuses %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>ツール
+      <select name="tool"><option value="">すべて</option>
+      {% for o in tools %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>検索タイプ
+      <select name="search_type"><option value="">すべて</option>
+      {% for o in search_types %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>キーワード <input type="search" name="q" value="{{ q }}" placeholder="クエリ・理由・結果のURL"></label>
+    <button type="submit">絞り込む</button>
+    <a href="/history">リセット</a>
+  </form>
+</section>
+
+<section class="card">
+  <p class="muted">{{ total }}件　{{ page_label }}</p>
+  <table class="history">
+    <thead><tr><th>日時</th><th>クライアント</th><th>ツール</th><th>タイプ</th><th>クエリ / URL</th><th>状態</th><th class="num">コスト</th><th class="num">応答</th><th class="num">件数</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="nowrap"><a href="/history/{{ r.id }}">{{ r.time }}</a></td>
+        <td>{{ r.client }}</td>
+        <td class="small">{{ r.tool }}</td>
+        <td class="small">{{ r.search_type }}{% if !r.reroute.is_empty() %}<div class="badge info">{{ r.reroute }}</div>{% endif %}</td>
+        <td class="query">{{ r.query }}</td>
+        <td><span class="badge st-{{ r.status }}">{{ r.status_label }}</span>{% if !r.reason.is_empty() %}<div class="muted small">{{ r.reason }}</div>{% endif %}</td>
+        <td class="num">{{ r.cost }}{% if r.estimated %}<div class="muted small">推定</div>{% endif %}</td>
+        <td class="num small">{{ r.latency }}</td>
+        <td class="num">{{ r.results }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="muted">該当する履歴はありません。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="pager">
+    {% if let Some(p) = prev %}<a href="{{ p }}">← 前へ</a>{% endif %}
+    {% if let Some(n) = next %}<a href="{{ n }}">次へ →</a>{% endif %}
+  </p>
+</section>
+{% endblock %}

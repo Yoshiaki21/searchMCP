@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <p>MCP エンドポイント: <code id="mcp-url">{{ url }}</code> <button type="button" data-copy="mcp-url" class="small">コピー</button></p>
+  <p>認証は <code>Authorization: Bearer &lt;トークン&gt;</code> ヘッダで行います。トークンは <a href="/clients">クライアント</a> 画面で発行します。以下の例の <code>&lt;TOKEN&gt;</code> を発行したトークンに置き換えてください。</p>
+  {% if url_token_enabled %}
+  <p>ヘッダを指定できないクライアントでは <code>{{ url }}/&lt;TOKEN&gt;</code> 形式のURLも使えます（リミット画面で有効化済み）。</p>
+  {% endif %}
+  <p class="muted small">web_research（Deep検索）は1回に4〜15秒ほどかかります。使う場合は、クライアント側のツール呼び出しのタイムアウトを60秒以上にしてください。</p>
+</section>
+{% for e in examples %}
+<section class="card">
+  <h2>{{ e.name }}</h2>
+  <p class="muted small">{{ e.place }}</p>
+  <pre>{{ e.code }}</pre>
+  <p class="small">{{ e.note }}</p>
+</section>
+{% endfor %}
+{% endblock %}

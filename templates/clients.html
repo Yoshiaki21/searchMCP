@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>一覧</h2>
+  <table>
+    <thead><tr><th>名前</th><th>状態</th><th>公開ツール</th><th>リミット</th><th class="num">当月</th><th class="num">回数</th><th class="num">拒否</th><th>最終使用</th><th></th></tr></thead>
+    <tbody>
+    {% for c in clients %}
+      <tr>
+        <td><a href="/clients/{{ c.id }}">{{ c.name }}</a><div class="muted small">トークン …{{ c.token_hint }}</div></td>
+        <td>{% if c.enabled %}<span class="badge ok">有効</span>{% else %}<span class="badge warn">一時停止</span>{% endif %}</td>
+        <td class="small">{{ c.tools }}</td>
+        <td class="small">{{ c.limits }}</td>
+        <td class="num">{{ c.month_cost }}<div class="muted small">{{ c.month_jpy }}</div></td>
+        <td class="num">{{ c.month_count }}</td>
+        <td class="num">{{ c.month_rejected }}</td>
+        <td class="small nowrap">{{ c.last_used }}</td>
+        <td>
+          <form method="post" action="/clients/{{ c.id }}/toggle">
+            <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+            <input type="hidden" name="back" value="list">
+            {% if c.enabled %}
+            <input type="hidden" name="enable" value="0"><button type="submit" class="small">一時停止</button>
+            {% else %}
+            <input type="hidden" name="enable" value="1"><button type="submit" class="small">再開</button>
+            {% endif %}
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="muted">クライアントはまだありません。下のフォームから作成してください。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>新しいクライアント</h2>
+  <form method="post" action="/clients">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <label>名前（例: opencode、open-webui） <input type="text" name="name" value="{{ new_name }}" required maxlength="64"></label>
+    <fieldset>
+      <legend>公開するツール</legend>
+      {% for t in new_tools %}
+      <label class="check"><input type="checkbox" name="tools" value="{{ t.name }}"{% if t.checked %} checked{% endif %}> {{ t.label }}</label>
+      {% endfor %}
+    </fieldset>
+    <p class="muted small">リミットは作成後に設定できます（既定: 分あたり20回、Deep検索 1日10回）。</p>
+    <button type="submit">作成してトークンを発行</button>
+  </form>
+</section>
+{% endblock %}

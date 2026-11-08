@@ -73,9 +73,12 @@ impl TestApp {
         let addr = listener.local_addr().unwrap();
         let shutdown = ct.clone();
         tokio::spawn(async move {
-            let _ = axum::serve(listener, app::router(state))
-                .with_graceful_shutdown(async move { shutdown.cancelled_owned().await })
-                .await;
+            let _ = axum::serve(
+                listener,
+                app::router(state).into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .with_graceful_shutdown(async move { shutdown.cancelled_owned().await })
+            .await;
         });
         Self { addr, db, exa, ct }
     }

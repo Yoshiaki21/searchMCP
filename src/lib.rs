@@ -9,3 +9,4 @@ pub mod notify;
 pub mod providers;
 pub mod service;
 pub mod usage;
+pub mod web;

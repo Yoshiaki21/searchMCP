@@ -153,3 +153,43 @@ pub fn touch(conn: &Connection, id: i64, now: &str) -> Result<()> {
     )?;
     Ok(())
 }
+
+/// クライアントごとのリミット（None = 未設定）
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ClientLimits {
+    pub monthly_micros: Option<i64>,
+    pub daily_micros: Option<i64>,
+    pub rpm: Option<i64>,
+    pub deep_daily: Option<i64>,
+    pub warn_pct: Option<i64>,
+}
+
+pub fn set_limits(conn: &Connection, id: i64, l: &ClientLimits) -> Result<()> {
+    conn.execute(
+        "UPDATE clients SET limit_monthly_micros = ?1, limit_daily_micros = ?2, limit_rpm = ?3,
+           limit_deep_daily = ?4, warn_pct = ?5 WHERE id = ?6",
+        params![
+            l.monthly_micros,
+            l.daily_micros,
+            l.rpm,
+            l.deep_daily,
+            l.warn_pct,
+            id
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn rename(conn: &Connection, id: i64, name: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE clients SET name = ?1 WHERE id = ?2",
+        params![name, id],
+    )?;
+    Ok(())
+}
+
+/// 削除する。履歴の client_id は NULL になる（client_name は残る）。日次集計は残す
+pub fn delete(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute("DELETE FROM clients WHERE id = ?1", [id])?;
+    Ok(())
+}

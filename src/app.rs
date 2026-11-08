@@ -22,6 +22,7 @@ use crate::db::providers::get_setting;
 use crate::mcp::McpServer;
 use crate::providers::ProviderRegistry;
 use crate::service::{ApiKeyOverrides, SearchService};
+use crate::web::{self, session::LoginLimiter};
 
 type McpHttp = StreamableHttpService<McpServer, LocalSessionManager>;
 
@@ -31,6 +32,7 @@ pub struct AppState {
     pub db: Db,
     pub clock: Arc<dyn Clock>,
     pub service: Arc<SearchService>,
+    pub login_limiter: Arc<LoginLimiter>,
     mcp: McpHttp,
 }
 
@@ -65,6 +67,7 @@ impl AppState {
             db,
             clock,
             service,
+            login_limiter: Arc::new(LoginLimiter::default()),
             mcp,
         }
     }
@@ -75,6 +78,7 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .route("/mcp", any(mcp_bearer))
         .route("/mcp/{token}", any(mcp_url_token))
+        .merge(web::routes(state.clone()))
         .with_state(state)
 }
 

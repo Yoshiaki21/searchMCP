@@ -424,6 +424,7 @@ impl SearchProvider for ExaProvider {
                 SearchMode::Research,
             ],
             fetch: true,
+            max_additional_queries: ADDITIONAL_QUERIES_LIMIT as u32,
         }
     }
 

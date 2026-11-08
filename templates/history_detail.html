@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/history">← 履歴一覧</a></p>
+<section class="card">
+  <table class="kv">
+    {% for f in fields %}
+    <tr><th>{{ f.label }}</th><td class="pre-wrap">{{ f.value }}</td></tr>
+    {% endfor %}
+    {% if let Some(r) = retry_of %}
+    <tr><th>再送元</th><td><a href="/history/{{ r }}">#{{ r }}</a>（事後の振り替えでこの行を再送した）</td></tr>
+    {% endif %}
+    {% for r in retries %}
+    <tr><th>再送</th><td><a href="/history/{{ r }}">#{{ r }}</a>（この行の失敗を受けて再送した）</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+{% if !results.is_empty() %}
+<section class="card">
+  <h2>結果</h2>
+  <ol>
+  {% for r in results %}
+    <li>
+      {% if !r.title.is_empty() %}{{ r.title }}<br>{% endif %}
+      {% if !r.href.is_empty() %}<a href="{{ r.href }}" rel="noopener noreferrer" target="_blank">{{ r.url }}</a>{% else %}{{ r.url }}{% endif %}
+      {% if !r.error.is_empty() %}<span class="badge warn">{{ r.error }}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>引数</h2>
+  <pre>{{ args }}</pre>
+</section>
+{% if !notices.is_empty() %}
+<section class="card"><h2>プロバイダからのお知らせ（notices。LLMに渡した）</h2><pre>{{ notices }}</pre></section>
+{% endif %}
+{% if !warnings.is_empty() %}
+<section class="card"><h2>プロバイダからの警告（warnings。LLMには渡していない）</h2><pre>{{ warnings }}</pre></section>
+{% endif %}
+{% if !body.is_empty() %}
+<section class="card"><h2>レスポンス本文</h2><pre>{{ body }}</pre></section>
+{% endif %}
+{% endblock %}

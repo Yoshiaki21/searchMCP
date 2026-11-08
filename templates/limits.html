@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>全体のリミット</h2>
+  <form method="post" action="/limits">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <p class="muted small">どれか1つでも超えたらリクエストを拒否します。空欄は未設定です。クライアント別のリミットはクライアント画面で設定します。</p>
+    <div class="form-grid">
+      <label>月次予算（ドル） <input type="text" name="monthly" value="{{ monthly }}" inputmode="decimal" placeholder="未設定"></label>
+      <label>日次予算（ドル） <input type="text" name="daily" value="{{ daily }}" inputmode="decimal" placeholder="未設定"></label>
+      <label>分あたりリクエスト数 <input type="number" name="rpm" value="{{ rpm }}" min="1" placeholder="未設定"></label>
+      <label>Deep検索の日次回数 <input type="number" name="deep" value="{{ deep }}" min="0" placeholder="未設定"></label>
+      <label>警告しきい値（%） <input type="number" name="warn" value="{{ warn }}" min="1" max="100" required></label>
+    </div>
+    <h3>期間と表示</h3>
+    <div class="form-grid">
+      <label>月次のリセット日 <input type="number" name="reset_day" value="{{ reset_day }}" min="1" max="31" required></label>
+      <label>タイムゾーン <input type="text" name="tz" value="{{ tz }}" required placeholder="Asia/Tokyo"></label>
+      <label>為替レート（1ドルあたりの円） <input type="text" name="fx" value="{{ fx }}" inputmode="decimal" required></label>
+    </div>
+    <p class="muted small">リセット日がその月にない場合（31日など）は月末にリセットします。為替レートは自動では取得しません。</p>
+    <h3>履歴とMCP接続</h3>
+    <div class="form-grid">
+      <label>履歴の保持日数 <input type="number" name="retention" value="{{ retention }}" min="1" required></label>
+    </div>
+    <label class="check"><input type="checkbox" name="store_body" value="1"{% if store_body %} checked{% endif %}> レスポンス本文の全文を履歴に保存する（DBが大きくなります）</label>
+    <label class="check"><input type="checkbox" name="url_token" value="1"{% if url_token %} checked{% endif %}> <code>/mcp/&lt;トークン&gt;</code> 形式のURLでの接続を許可する（ヘッダを指定できないクライアント向け。URLがトークンを含むので注意）</label>
+    <button type="submit">保存</button>
+  </form>
+</section>
+
+<section class="card" id="password">
+  <h2>管理者パスワードの変更</h2>
+  <form method="post" action="/password">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <div class="form-grid">
+      <label>現在のパスワード <input type="password" name="current" autocomplete="current-password" required></label>
+      <label>新しいパスワード（8文字以上） <input type="password" name="new" autocomplete="new-password" minlength="8" required></label>
+      <label>確認用 <input type="password" name="confirm" autocomplete="new-password" minlength="8" required></label>
+    </div>
+    <p class="muted small">変更すると、すべてのブラウザでログアウトされます。</p>
+    <button type="submit">変更</button>
+  </form>
+</section>
+{% endblock %}

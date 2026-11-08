@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="muted">当月の期間: {{ period }}</p>
+
+<section class="tiles">
+  <div class="tile">
+    <div class="tile-label">当月の使用額</div>
+    <div class="tile-value">{{ month.cost }}</div>
+    <div class="tile-sub">{{ month.cost_jpy }} ／ {{ month.count }}回（拒否 {{ month.rejected }}回）</div>
+  </div>
+  <div class="tile">
+    <div class="tile-label">本日（{{ today_label }}）の使用額</div>
+    <div class="tile-value">{{ today.cost }}</div>
+    <div class="tile-sub">{{ today.cost_jpy }} ／ {{ today.count }}回（拒否 {{ today.rejected }}回）</div>
+  </div>
+  <div class="tile">
+    <div class="tile-label">処理中のリクエスト（仮押さえ）</div>
+    <div class="tile-value">{{ reserved }}</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>予算の進捗</h2>
+  {% if meters.is_empty() %}<p class="muted">全体のリミットは設定されていません。</p>{% endif %}
+  {% for m in meters %}
+  <div class="meter-row">
+    <div class="meter-label">{{ m.label }}<span class="pct{% if m.warn %} warn{% endif %}">{{ m.pct_label }}</span></div>
+    <meter min="0" max="{{ m.max }}" value="{{ m.value }}" high="{{ m.high }}" optimum="0"></meter>
+    <div class="muted small">{{ m.used }} ／ 上限 {{ m.limit }}</div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>日別の推移（当月）</h2>
+  <svg class="chart" viewBox="0 0 720 160" role="img" aria-label="日別の使用額">
+    <line x1="0" y1="140" x2="720" y2="140" class="axis"></line>
+    {% for b in bars %}
+    <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" class="bar"><title>{{ b.title }}</title></rect>
+    {% endfor %}
+    {% for t in ticks %}
+    <text x="{{ t.x }}" y="155" class="tick">{{ t.label }}</text>
+    {% endfor %}
+    <text x="2" y="12" class="tick start">最大 {{ chart_max }}</text>
+  </svg>
+</section>
+
+<div class="grid2">
+<section class="card">
+  <h2>検索タイプ別（当月）</h2>
+  <table>
+    <thead><tr><th>タイプ</th><th class="num">回数</th><th class="num">ドル</th><th class="num">円</th><th class="num">拒否</th></tr></thead>
+    <tbody>
+    {% for r in types %}
+      <tr><td>{{ r.name }}</td><td class="num">{{ r.count }}</td><td class="num">{{ r.cost }}</td><td class="num">{{ r.cost_jpy }}</td><td class="num">{{ r.rejected }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">まだ使用されていません。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>クライアント別（当月）</h2>
+  <table>
+    <thead><tr><th>クライアント</th><th class="num">回数</th><th class="num">ドル</th><th class="num">円</th><th class="num">拒否</th><th class="num">Deep</th></tr></thead>
+    <tbody>
+    {% for r in clients %}
+      <tr><td>{{ r.name }}</td><td class="num">{{ r.count }}</td><td class="num">{{ r.cost }}</td><td class="num">{{ r.cost_jpy }}</td><td class="num">{{ r.rejected }}</td><td class="num">{{ r.research }}</td></tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">まだ使用されていません。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+</div>
+
+<section class="card">
+  <h2>直近のイベント</h2>
+  <table>
+    <thead><tr><th>日時</th><th>種類</th><th>内容</th><th class="num">回数</th></tr></thead>
+    <tbody>
+    {% for e in events %}
+      <tr class="sev-{{ e.severity }}"><td class="nowrap">{{ e.time }}</td><td class="nowrap">{{ e.kind }}</td><td>{{ e.message }}</td><td class="num">{{ e.count }}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">イベントはありません。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card danger-zone">
+  <h2>緊急停止</h2>
+  {% if layout.emergency %}
+  <p>現在、すべてのクライアントの検索を停止しています。</p>
+  <form method="post" action="/emergency">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <input type="hidden" name="stop" value="0">
+    <button type="submit">緊急停止を解除する</button>
+  </form>
+  {% else %}
+  <p>すべてのクライアントの検索を即座に止めます（MCPの接続は維持され、ツール呼び出しが拒否されます）。</p>
+  <form method="post" action="/emergency" data-confirm="すべてのクライアントの検索を停止します。よろしいですか？">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <input type="hidden" name="stop" value="1">
+    <button type="submit" class="danger">緊急停止</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

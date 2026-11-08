@@ -5,6 +5,7 @@ pub mod defaults;
 pub mod history;
 pub mod migrations;
 pub mod providers;
+pub mod stats;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};

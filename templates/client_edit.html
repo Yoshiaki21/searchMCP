@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/clients">← クライアント一覧</a>　<a href="/history?client={{ id }}">このクライアントの履歴</a></p>
+
+<section class="card">
+  <h2>状態</h2>
+  <p>
+    {% if enabled %}<span class="badge ok">有効</span>{% else %}<span class="badge warn">一時停止中</span>{% endif %}
+    　トークン …{{ token_hint }}　作成 {{ created_at }}　最終使用 {{ last_used }}
+  </p>
+  {% for m in meters %}
+  <div class="meter-row">
+    <div class="meter-label">{{ m.label }}<span class="pct{% if m.warn %} warn{% endif %}">{{ m.pct_label }}</span></div>
+    <meter min="0" max="{{ m.max }}" value="{{ m.value }}" high="{{ m.high }}" optimum="0"></meter>
+    <div class="muted small">{{ m.used }} ／ 上限 {{ m.limit }}</div>
+  </div>
+  {% endfor %}
+  <form method="post" action="/clients/{{ id }}/toggle" class="inline">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    {% if enabled %}
+    <input type="hidden" name="enable" value="0"><button type="submit">一時停止する</button>
+    {% else %}
+    <input type="hidden" name="enable" value="1"><button type="submit">再開する</button>
+    {% endif %}
+  </form>
+</section>
+
+<section class="card">
+  <h2>設定</h2>
+  <form method="post" action="/clients/{{ id }}">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <label>名前 <input type="text" name="name" value="{{ name }}" required maxlength="64"></label>
+    <fieldset>
+      <legend>公開するツール（無効にしたツールは tools/list に出ません）</legend>
+      {% for t in tools %}
+      <label class="check"><input type="checkbox" name="tools" value="{{ t.name }}"{% if t.checked %} checked{% endif %}> {{ t.label }}</label>
+      {% endfor %}
+    </fieldset>
+    <fieldset>
+      <legend>リミット（空欄 = 未設定。全体のリミットは常に適用されます）</legend>
+      <div class="form-grid">
+        <label>月次予算（ドル） <input type="text" name="monthly" value="{{ monthly }}" inputmode="decimal" placeholder="未設定"></label>
+        <label>日次予算（ドル） <input type="text" name="daily" value="{{ daily }}" inputmode="decimal" placeholder="未設定"></label>
+        <label>分あたりリクエスト数 <input type="number" name="rpm" value="{{ rpm }}" min="1" placeholder="未設定"></label>
+        <label>Deep検索の日次回数 <input type="number" name="deep" value="{{ deep }}" min="0" placeholder="未設定"></label>
+        <label>警告しきい値（%） <input type="number" name="warn" value="{{ warn }}" min="1" max="100" placeholder="全体の設定"></label>
+      </div>
+    </fieldset>
+    <button type="submit">保存</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>トークン</h2>
+  <p>再発行すると、今のトークンはすぐに使えなくなります。</p>
+  <form method="post" action="/clients/{{ id }}/rotate" data-confirm="トークンを再発行します。今のトークンは使えなくなります。よろしいですか？">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <button type="submit">トークンを再発行</button>
+  </form>
+</section>
+
+<section class="card danger-zone">
+  <h2>削除</h2>
+  <p>履歴と日次の集計は残ります（クライアント名は記録時点のものが表示されます）。</p>
+  <form method="post" action="/clients/{{ id }}/delete" data-confirm="クライアント「{{ name }}」を削除します。よろしいですか？">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <button type="submit" class="danger">削除</button>
+  </form>
+</section>
+{% endblock %}

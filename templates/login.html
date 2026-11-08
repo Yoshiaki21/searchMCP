@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow">
+{% if setup %}
+  <p>初回起動です。WebUI の管理者パスワードを設定してください（8文字以上）。</p>
+  <form method="post" action="/setup">
+    <label>パスワード <input type="password" name="password" autocomplete="new-password" required minlength="8" autofocus></label>
+    <label>確認用 <input type="password" name="confirm" autocomplete="new-password" required minlength="8"></label>
+    <button type="submit">設定してログイン</button>
+  </form>
+  <p class="muted">環境変数 SEARCHMCP_ADMIN_PASSWORD を設定して起動すると、この画面を使わずに初期パスワードを設定できます。</p>
+{% else %}
+  <form method="post" action="/login">
+    <label>管理者パスワード <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+    <button type="submit">ログイン</button>
+  </form>
+{% endif %}
+</section>
+{% endblock %}

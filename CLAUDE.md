@@ -43,7 +43,8 @@
 
 - 言語/フレームワーク: Rust 1.99、tokio、axum 0.8、rmcp 3.9（Streamable HTTP）
 - DB: SQLite（rusqlite 0.41 bundled。接続1本を Mutex で守る。小規模なのでプールは不要）
-- 主要ライブラリ: reqwest 0.13（rustls）、askama 0.16、rust-embed 8（htmx と uPlot を同梱）、chrono-tz、argon2、wiremock（テスト用）
+- 主要ライブラリ: reqwest 0.13（rustls）、askama 0.16、rust-embed 8、chrono-tz、argon2 0.6、wiremock（テスト用）
+- WebUI: askama ＋ プレーンなフォーム（POST→リダイレクト）＋ 最小限の自前JS ＋ サーバ側SVGのグラフ（htmx・グラフライブラリは不採用。外部JSの同梱・更新が不要で、JSなしでも動き、CSPを厳しくできるため）
 
 ### 3. ディレクトリ構造 / Critical Paths（最重要）
 （「〇〇をしたいときはここを見る」の対応表。ファイルが増えるたびに更新）
@@ -72,7 +73,14 @@
 | `/mcp` の認証（Bearer / URLトークン） | `src/app.rs`, `src/auth/mod.rs` |
 | クライアント管理CLI（`searchmcp client add/list/rotate`） | `src/cli.rs`, `src/config.rs` |
 | クライアント・プロバイダ・設定のDBアクセス | `src/db/clients.rs`, `src/db/providers.rs` |
-| 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs`, `tests/usage_limits.rs` |
+| WebUIのルーティング・認証ミドルウェア・CSRF付きフォーム（`Posted`）・共通レイアウト | `src/web/mod.rs` |
+| 管理者パスワード・セッション・ログイン試行制限 | `src/web/session.rs` |
+| 各画面のハンドラ | `src/web/{dashboard,clients,history,settings,connect,login}.rs` |
+| 金額・日時の表示と入力の変換 | `src/web/fmt.rs` |
+| 画面のテンプレート（askama） | `templates/*.html`（`base.html` が共通レイアウト） |
+| CSS / JS（バイナリに埋め込み） | `static/app.css`, `static/app.js` |
+| ダッシュボード用の集計・履歴の検索 | `src/db/stats.rs`, `src/db/history.rs` |
+| 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs`, `tests/usage_limits.rs`, `tests/webui.rs` |
 
 ### 4. 設計方針・規約
 （命名規則、レイヤー分離の考え方、避けているパターンなど）
@@ -88,6 +96,9 @@
 - 分あたりの回数はメモリ上で数え、受け付けたリクエストだけを数える（拒否分を数えると「N秒後」が不正確になるため）。事後の振り替えの再送も数えない
 - 一時停止・緊急停止・無効ツールの拒否は履歴に `limit_rejected`、引数の誤りは `invalid_request` として記録する
 - 履歴・イベントの書き込み失敗はツール呼び出しを止めない（ログに出すだけ）
+- WebUIの状態変更はすべて POST ＋ `Posted` 抽出子（CSRFトークンを照合）。完了メッセージは `?ok=<コード>` で渡し、任意の文字列は表示しない
+- テンプレートに inline script / style を書かない（CSP で禁止している）。進捗バーは `<meter>`、グラフは SVG の属性で描く
+- 接続テストは client_id 0（"(接続テスト)"）として集計し、履歴の client_id は NULL にする（clients への外部キーがあるため）
 
 ### 5. よく使うコマンド
 （ビルド、テスト、起動などの決まり文句）
@@ -106,6 +117,9 @@ cargo clippy --all-targets && cargo fmt --check         # CIと同じチェッ�
 - rmcp の Host ヘッダ検証は無効化している（LAN内からIP/ホスト名で接続するため。トークン認証で代替）
 - `/mcp/<token>` はハンドラ内でURIを `/mcp` に書き換えてから rmcp に渡す（トークンをログに残さないため）
 - ログは stderr に出す（CLIの出力と混ざらないため）
+- セッションCookieに Secure は付けない（LAN内の平文HTTPで使うため。TLSはリバースプロキシで終端する）
+- 初期設定画面（/setup）は管理者パスワード未設定の間だけ誰でも開ける。LANに公開する前に設定するか、`SEARCHMCP_ADMIN_PASSWORD` で起動する
+- ログイン試行の制限はIPごとに `ConnectInfo` を使うので、`into_make_service_with_connect_info` で起動すること（テストも同様）
 - Exaに送る `type` は `lite` / `auto` / `deep` のみ。`livecrawl` / `numSentences` / `highlightsPerUrl` / `start|endCrawlDate` は送らない
 
 ### 7. 変更履歴（任意）

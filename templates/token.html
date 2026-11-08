@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <p>クライアント「{{ name }}」のトークンです。<strong>この画面を閉じると二度と表示できません。</strong>今すぐ控えてください。</p>
+  <div class="token-box">
+    <code id="token">{{ token }}</code>
+    <button type="button" data-copy="token">コピー</button>
+  </div>
+  <p>MCP クライアントには <code>Authorization: Bearer &lt;トークン&gt;</code> ヘッダで指定します。設定例は <a href="/connect">接続方法</a> を参照してください。</p>
+  <p><a href="/clients/{{ id }}">クライアントの設定へ</a>　<a href="/clients">一覧へ</a></p>
+</section>
+{% endblock %}

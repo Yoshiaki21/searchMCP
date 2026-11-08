@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ layout.title }} - searchMCP</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+{% if layout.logged_in %}
+<header class="topbar">
+  <a class="brand" href="/">searchMCP</a>
+  <nav>
+    <a href="/"{% if layout.nav == "dashboard" %} class="active"{% endif %}>ダッシュボード</a>
+    <a href="/clients"{% if layout.nav == "clients" %} class="active"{% endif %}>クライアント</a>
+    <a href="/history"{% if layout.nav == "history" %} class="active"{% endif %}>履歴</a>
+    <a href="/limits"{% if layout.nav == "limits" %} class="active"{% endif %}>リミット</a>
+    <a href="/providers"{% if layout.nav == "providers" %} class="active"{% endif %}>プロバイダ</a>
+    <a href="/connect"{% if layout.nav == "connect" %} class="active"{% endif %}>接続方法</a>
+  </nav>
+  <form method="post" action="/logout" class="logout">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <button type="submit" class="link">ログアウト</button>
+  </form>
+</header>
+{% if layout.emergency %}
+<div class="banner danger">緊急停止中です。すべてのクライアントの検索を拒否しています。解除はダッシュボードから行えます。</div>
+{% endif %}
+{% endif %}
+<main>
+  <h1>{{ layout.title }}</h1>
+  {% if let Some(msg) = layout.flash %}<div class="notice ok">{{ msg }}</div>{% endif %}
+  {% if let Some(msg) = layout.error %}<div class="notice error">{{ msg }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

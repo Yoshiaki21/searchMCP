@@ -36,6 +36,7 @@ async fn main() -> Result<()> {
 async fn serve(config: Config, db: Db) -> Result<()> {
     tracing::info!(?config, "starting searchmcp {}", env!("CARGO_PKG_VERSION"));
 
+    searchmcp::web::session::bootstrap_admin(&db, config.admin_password.as_deref()).await?;
     let cleared = db.clear_stale_reservations().await?;
     if cleared > 0 {
         tracing::warn!(cleared, "removed stale reservations left by a previous run");
@@ -79,6 +80,12 @@ async fn serve(config: Config, db: Db) -> Result<()> {
                 _ = tick.tick() => {}
                 _ = purge_stop.cancelled() => break,
             }
+            if let Err(e) =
+                searchmcp::web::session::purge_expired(&purge_service.db, purge_service.clock.now())
+                    .await
+            {
+                tracing::error!(error = %e, "failed to purge sessions");
+            }
             match purge_service.purge_history().await {
                 Ok((0, 0)) => {}
                 Ok((r, e)) => tracing::info!(requests = r, events = e, "purged expired history"),
@@ -92,13 +99,16 @@ async fn serve(config: Config, db: Db) -> Result<()> {
         .with_context(|| format!("binding {}", config.bind))?;
     tracing::info!("listening on http://{}", listener.local_addr()?);
 
-    axum::serve(listener, app::router(state))
-        .with_graceful_shutdown(async move {
-            shutdown_signal().await;
-            // MCP の SSE ストリームを閉じないと graceful shutdown が終わらない
-            shutdown.cancel();
-        })
-        .await?;
+    axum::serve(
+        listener,
+        app::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        shutdown_signal().await;
+        // MCP の SSE ストリームを閉じないと graceful shutdown が終わらない
+        shutdown.cancel();
+    })
+    .await?;
     tracing::info!("shut down");
     Ok(())
 }

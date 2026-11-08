@@ -72,6 +72,8 @@ pub struct FetchRequest {
 pub struct Capabilities {
     pub modes: Vec<SearchMode>,
     pub fetch: bool,
+    /// Research の追加クエリ数のプロバイダ側の上限
+    pub max_additional_queries: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -219,6 +221,10 @@ pub struct PriceTable {
 impl PriceTable {
     pub fn new(items: HashMap<String, PriceItem>) -> Self {
         Self { items }
+    }
+
+    pub fn items(&self) -> impl Iterator<Item = (&String, &PriceItem)> {
+        self.items.iter()
     }
 
     pub fn get(&self, item: &str) -> Option<&PriceItem> {

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+{% if let Some(r) = test_result %}<div class="notice info">接続テスト {{ r }}</div>{% endif %}
+{% for p in providers %}
+<section class="card">
+  <h2>{{ p.id }}</h2>
+  <form method="post" action="/providers">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <input type="hidden" name="provider" value="{{ p.id }}">
+
+    <h3>APIキー</h3>
+    <p>WebUIで登録したキー: {{ p.key_status }}
+    {% if p.env_override %}<br><span class="badge info">環境変数 {{ p.env_name }} が設定されているため、そちらを優先して使っています。</span>{% endif %}</p>
+    <div class="form-grid">
+      <label>新しいAPIキー（変更しない場合は空欄） <input type="password" name="api_key" autocomplete="off"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="clear_key" value="1"> 登録済みのAPIキーを削除する</label>
+
+    <h3>課金・予算</h3>
+    <label class="check"><input type="checkbox" name="bill_unknown" value="1"{% if p.bill_unknown %} checked{% endif %}> 課金の有無が不明なエラー（400・403・500・504・タイムアウトなど）を課金扱いにする（推奨。予算を守る側に倒す）</label>
+    <p class="muted small">503・429・402・401 と接続失敗は、この設定に関係なく課金しない扱いです。プロバイダのダッシュボードで実際の課金を確かめてから変更してください。</p>
+    <div class="form-grid">
+      <label>このプロバイダの月次予算（ドル） <input type="text" name="budget" value="{{ p.budget }}" inputmode="decimal" placeholder="未設定"></label>
+    </div>
+
+    <h3>単価表</h3>
+    <table>
+      <thead><tr><th>項目</th><th>現在</th><th>単価（ドル / 単位数あたり）</th><th>基本料金に含まれる件数</th></tr></thead>
+      <tbody>
+      {% for x in p.prices %}
+        <tr>
+          <td><code>{{ x.item }}</code><input type="hidden" name="price_item" value="{{ x.item }}"></td>
+          <td class="small">{{ x.price_label }}</td>
+          <td><input type="text" name="price_{{ x.item }}" value="{{ x.price }}" inputmode="decimal" required> / {{ x.per_units }}</td>
+          <td><input type="number" name="included_{{ x.item }}" value="{{ x.included }}" min="0" placeholder="-"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted small">料金は改定されることがあります。公式の料金ページと照らし合わせてください。</p>
+
+    <h3>結果と文字数</h3>
+    <div class="form-grid">
+      <label>既定の結果件数 <input type="number" name="default_results" value="{{ p.cfg.default_results }}" min="1" required></label>
+      <label>結果件数の上限 <input type="number" name="max_results" value="{{ p.cfg.max_results }}" min="1" required></label>
+      <label>1件あたりの文字数上限 <input type="number" name="max_chars_per_result" value="{{ p.cfg.max_chars_per_result }}" min="100" required></label>
+      <label>web_fetch のURL数の上限 <input type="number" name="fetch_max_urls" value="{{ p.cfg.fetch_max_urls }}" min="1" required></label>
+      <label>web_fetch の既定の文字数 <input type="number" name="fetch_default_chars" value="{{ p.cfg.fetch_default_chars }}" min="100" required></label>
+      <label>web_fetch の文字数の上限 <input type="number" name="fetch_max_chars" value="{{ p.cfg.fetch_max_chars }}" min="100" required></label>
+    </div>
+
+    <h3>ツールごとの設定</h3>
+    <div class="form-grid">
+      <label>web_search_fresh の max_age_hours 既定値 <input type="number" name="fresh_max_age_hours" value="{{ p.cfg.fresh_max_age_hours }}" min="0" max="720" required></label>
+      <label>web_research のタイムアウト（秒） <input type="number" name="research_timeout_secs" value="{{ p.cfg.research_timeout_secs }}" min="1" required></label>
+      <label>web_research の追加クエリ数の上限（最大 {{ p.max_additional }}） <input type="number" name="research_max_additional_queries" value="{{ p.cfg.research_max_additional_queries }}" min="0" max="{{ p.max_additional }}" required></label>
+      <label>通常のタイムアウト（秒） <input type="number" name="request_timeout_secs" value="{{ p.cfg.request_timeout_secs }}" min="1" required></label>
+      <label>ベースURL <input type="url" name="base_url" value="{{ p.cfg.base_url }}" required></label>
+    </div>
+    <button type="submit">保存</button>
+  </form>
+
+  <h3>接続テスト</h3>
+  <p class="muted small">実際に通常検索を1回行います（1回分の料金がかかり、予算と履歴に計上されます）。</p>
+  <form method="post" action="/providers/test">
+    <input type="hidden" name="csrf" value="{{ layout.csrf }}">
+    <button type="submit">接続テスト</button>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}

@@ -802,6 +802,66 @@ impl SearchService {
         }
     }
 
+    /// 環境変数でAPIキーが上書きされているか（WebUI表示用）
+    pub fn has_api_key_override(&self, provider_id: &str) -> bool {
+        self.api_key_overrides.contains_key(provider_id)
+    }
+
+    /// WebUI の接続テスト。実際に通常検索を1回行い、予算・履歴の対象にする（client_id 0 として集計）
+    pub async fn connection_test(&self) -> Result<String, ToolError> {
+        let client = clients::Client {
+            id: 0,
+            name: "(接続テスト)".into(),
+            token_hash: vec![],
+            token_hint: String::new(),
+            enabled: true,
+            tools: vec![clients::TOOL_WEB_SEARCH.into()],
+            limit_monthly_micros: None,
+            limit_daily_micros: None,
+            limit_rpm: None,
+            limit_deep_daily: None,
+            warn_pct: None,
+            created_at: String::new(),
+            last_used_at: None,
+        };
+        let setup = self.provider_setup().await?;
+        let req = SearchRequest {
+            mode: Some(SearchMode::Standard),
+            query: "searchMCP connection test".into(),
+            num_results: 1,
+            max_chars_per_result: 200,
+            ..Default::default()
+        };
+        let call = setup
+            .provider
+            .prepare_search(&req, &setup.prices)
+            .map_err(|e| ToolError(provider_error_message(&e)))?;
+        let rec = NewRequest {
+            ts: self.clock.now().to_rfc3339(),
+            client_name: Some(client.name.clone()),
+            provider_id: Some(setup.provider.id().into()),
+            tool: "connection_test".into(),
+            query: Some(req.query.clone()),
+            args_json: "{}".into(),
+            ..Default::default()
+        };
+        let ctx = setup.ctx(setup.row.config.request_timeout_secs);
+        match self
+            .run(&client, &setup, Job::Search(&req), call, ctx, rec)
+            .await?
+        {
+            Outcome::Search(o) => Ok(format!(
+                "{} に接続できました（結果 {} 件、コスト {}）",
+                setup.provider.id(),
+                o.hits.len(),
+                o.actual_cost
+                    .map(|m| format!("${:.4}", m.micros as f64 / 1e6))
+                    .unwrap_or_else(|| "不明（見積もり値で計上）".into())
+            )),
+            Outcome::Fetch(_) => unreachable!("search job returned fetch outcome"),
+        }
+    }
+
     /// 保持期間を過ぎた履歴とイベントを消す
     pub async fn purge_history(&self) -> Result<(usize, usize)> {
         let now = self.clock.now();

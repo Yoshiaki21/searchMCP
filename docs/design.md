@@ -305,3 +305,15 @@ static/      htmx.min.js, uplot.min.js, app.css
 tests/       wiremock を使った結合テスト
 deploy/      systemd ユニット、LXC への導入手順
 ```
+
+## 7. WebUI（段階5で確定）
+
+- **構成**: askama のサーバ側テンプレート ＋ プレーンなフォーム（POST → リダイレクト）。指示書の「htmx ＋ 軽量グラフライブラリ」から変更した
+  - 理由: 管理画面は1人で使う低頻度の画面で、部分更新の利点が小さい。外部JSを同梱・更新する必要がなくなり、JSなしでも動き、CSP を `script-src 'self'`・`style-src 'self'` まで絞れる
+  - グラフはサーバ側で SVG を描き、進捗バーは `<meter>` を使う（inline style を使わない）
+  - JS は `static/app.js` の確認ダイアログとコピーボタンだけ
+- **`/api/...`**: 上の構成では WebUI 用の内部 API が不要なため作っていない
+- **認証**: 管理者パスワードは argon2id。セッションIDは乱数で、DB には SHA-256 だけを保存（7日で失効）。Cookie は `HttpOnly; SameSite=Strict`（LAN内の平文HTTPを想定し `Secure` は付けない）
+- **CSRF**: 状態を変える操作はすべて POST で、セッションごとの CSRF トークンをフォームに埋め込んで照合する
+- **ログイン試行の制限**: 15分あたり IP ごとに5回、全体で30回の失敗まで（メモリ上）
+- **接続テスト**: 実際に Lite 検索を1回行い、予算と履歴に計上する（無料で疎通だけを確かめる手段が Exa にないため）
