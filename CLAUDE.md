@@ -80,6 +80,10 @@
 | 画面のテンプレート（askama） | `templates/*.html`（`base.html` が共通レイアウト） |
 | CSS / JS（バイナリに埋め込み） | `static/app.css`, `static/app.js` |
 | ダッシュボード用の集計・履歴の検索 | `src/db/stats.rs`, `src/db/history.rs` |
+| CI（fmt / clippy -D warnings / test） | `.github/workflows/ci.yml` |
+| リリースビルド（`v*` タグで musl / Windows / macOS を Releases に載せる） | `.github/workflows/release.yml`（musl は cargo-zigbuild。SQLite と aws-lc の C コードを静的リンクするため） |
+| systemd ユニット・環境変数の例・LXC 導入手順 | `deploy/searchmcp.service`, `deploy/env.example`, `deploy/install-lxc.md` |
+| 各クライアントの接続設定例 | `README.md` と `src/web/connect.rs`（両方を揃えて更新する） |
 | 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs`, `tests/usage_limits.rs`, `tests/webui.rs` |
 
 ### 4. 設計方針・規約
@@ -107,7 +111,8 @@
 cargo run -- --bind 127.0.0.1:8787 --data-dir ./data   # 起動
 cargo run -- --data-dir ./data client add opencode      # クライアント作成（トークンを表示）
 cargo test                                              # テスト
-cargo clippy --all-targets && cargo fmt --check         # CIと同じチェック
+cargo clippy --all-targets -- -D warnings && cargo fmt --check   # CIと同じチェック
+cargo zigbuild --release --target x86_64-unknown-linux-musl     # LXC用の静的バイナリ（zig と cargo-zigbuild が必要）
 ```
 
 ### 6. 既知の制約・注意点

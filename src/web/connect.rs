@@ -61,12 +61,13 @@ pub fn examples(url: &str) -> Vec<Example> {
       "type": "remote",
       "url": "{url}",
       "enabled": true,
-      "headers": {{ "Authorization": "Bearer {t}" }}
+      "headers": {{ "Authorization": "Bearer {t}" }},
+      "timeout": 120000
     }}
   }}
 }}"#
             ),
-            note: "web_research を使う場合は \"timeout\"（ミリ秒）を長めに設定する。",
+            note: "timeout はミリ秒。web_research を使う場合は60000以上にする。",
         },
         Example {
             name: "Cline",

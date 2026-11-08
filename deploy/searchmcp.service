@@ -1,0 +1,43 @@
+# searchMCP の systemd ユニット（例）
+# 配置: /etc/systemd/system/searchmcp.service
+# 秘密情報（EXA_API_KEY など）は /etc/searchmcp/env に書く（deploy/env.example 参照）
+[Unit]
+Description=searchMCP (MCP search server with usage limits)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=searchmcp
+Group=searchmcp
+ExecStart=/usr/local/bin/searchmcp serve
+Environment=SEARCHMCP_BIND=0.0.0.0:8787
+Environment=SEARCHMCP_DATA_DIR=/var/lib/searchmcp
+EnvironmentFile=-/etc/searchmcp/env
+StateDirectory=searchmcp
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=5
+
+# 停止時は進行中の検索の確定を待つ
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# 権限の絞り込み
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
