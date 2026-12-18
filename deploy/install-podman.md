@@ -20,7 +20,7 @@ Podman 5.0 以降を前提にしています（Quadlet は 4.4 から使えま�
 リポジトリを取ってきて、リポジトリ直下の `Containerfile` でビルドします。
 
 ```bash
-git clone --branch v0.1.0 https://github.com/Yoshiaki21/searchMCP.git   # 最新タグを指定
+git clone --branch v0.1.1 https://github.com/Yoshiaki21/searchMCP.git   # 最新タグを指定
 cd searchMCP
 podman build -t localhost/searchmcp:latest .
 ```
@@ -103,7 +103,7 @@ LAN に公開する前に、管理者パスワードを設定しておいてく�
 
 ```bash
 cd searchMCP
-git fetch --tags && git checkout v0.2.0   # 新しいタグ
+git fetch --tags && git checkout v0.1.2   # 新しいタグ
 podman build -t localhost/searchmcp:latest .
 systemctl --user restart searchmcp
 podman image prune -f   # 古いイメージを消す

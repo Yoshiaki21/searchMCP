@@ -38,7 +38,7 @@ Podman の手順（[deploy/install-podman.md](deploy/install-podman.md)）と同
 データ（SQLite）は名前付きボリューム `searchmcp-data` に保存されます。
 
 ```bash
-git clone --branch v0.1.0 https://github.com/Yoshiaki21/searchMCP.git   # 最新タグを指定
+git clone --branch v0.1.1 https://github.com/Yoshiaki21/searchMCP.git   # 最新タグを指定
 cd searchMCP
 docker build -f Containerfile -t searchmcp:latest .
 

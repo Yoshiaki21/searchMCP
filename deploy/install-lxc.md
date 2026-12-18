@@ -16,7 +16,7 @@ apt update && apt install -y ca-certificates curl
 ## 2. バイナリを置く
 
 ```bash
-VER=v0.1.0   # GitHub Releases の最新タグ
+VER=v0.1.1   # GitHub Releases の最新タグ
 curl -LO https://github.com/Yoshiaki21/searchMCP/releases/download/$VER/searchmcp-$VER-x86_64-unknown-linux-musl.tar.gz
 tar xzf searchmcp-$VER-x86_64-unknown-linux-musl.tar.gz
 cd searchmcp-$VER-x86_64-unknown-linux-musl
