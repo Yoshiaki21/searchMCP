@@ -32,7 +32,67 @@ Linux でサービスとして動かす手順:
 - 個人で使う（rootless Podman のコンテナを Quadlet で `systemctl --user` に載せる）: [deploy/install-podman.md](deploy/install-podman.md)
 - 専用ユーザーのシステムサービス（Proxmox VE の LXC など）: [deploy/install-lxc.md](deploy/install-lxc.md)
 
-ソースからビルドする場合:
+### Docker で動かす
+
+Podman の手順（[deploy/install-podman.md](deploy/install-podman.md)）と同じ `Containerfile` を使います。
+データ（SQLite）は名前付きボリューム `searchmcp-data` に保存されます。
+
+```bash
+git clone --branch v0.1.0 https://github.com/Yoshiaki21/searchMCP.git   # 最新タグを指定
+cd searchMCP
+docker build -f Containerfile -t searchmcp:latest .
+
+# APIキーなどを書く（中身が空でもファイルは必要）
+install -d -m 700 ~/.config/searchmcp
+install -m 600 deploy/env.example ~/.config/searchmcp/env
+${EDITOR:-nano} ~/.config/searchmcp/env
+
+docker run -d --name searchmcp \
+  --restart unless-stopped \
+  --stop-timeout 30 \
+  -p 127.0.0.1:8787:8787 \
+  -v searchmcp-data:/data \
+  --env-file ~/.config/searchmcp/env \
+  searchmcp:latest
+
+curl http://127.0.0.1:8787/healthz                     # {"status":"ok",...} が返ればOK
+docker exec searchmcp searchmcp client add opencode   # クライアントを作る
+```
+
+- `--restart unless-stopped` で、Docker の起動時（マシンの起動時）に自動で立ち上がります。systemd のユニットは不要です
+- LAN や他のコンテナから使う場合は `-p 8787:8787` にします。LAN に公開する前に管理者パスワードを設定してください
+- ログは `docker logs -f searchmcp` で見られます
+- 更新はイメージをビルドし直してから、コンテナを作り直します（データはボリュームに残ります）
+
+```bash
+docker build -f Containerfile -t searchmcp:latest .
+docker stop searchmcp && docker rm searchmcp
+# 上と同じ docker run を実行する
+```
+
+Docker Compose を使う場合の `compose.yaml` の例です（`docker compose up -d --build` で起動）。
+
+```yaml
+services:
+  searchmcp:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: searchmcp:latest
+    container_name: searchmcp
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - searchmcp-data:/data
+    env_file:
+      - ${HOME}/.config/searchmcp/env
+volumes:
+  searchmcp-data:
+```
+
+### ソースからビルドする
 
 ```bash
 cargo build --release
