@@ -83,6 +83,7 @@
 | CI（fmt / clippy -D warnings / test） | `.github/workflows/ci.yml` |
 | リリースビルド（`v*` タグで musl / Windows / macOS を Releases に載せる） | `.github/workflows/release.yml`（musl は cargo-zigbuild。SQLite と aws-lc の C コードを静的リンクするため） |
 | systemd ユニット・環境変数の例・LXC 導入手順 | `deploy/searchmcp.service`, `deploy/env.example`, `deploy/install-lxc.md` |
+| 個人利用の systemd ユーザーサービス（`systemctl --user`） | `deploy/searchmcp-user.service`, `deploy/install-user.md`（データは CLI 既定と同じ `~/.local/share/searchmcp`。`--data-dir` なしで CLI を使えるため） |
 | 各クライアントの接続設定例 | `README.md` と `src/web/connect.rs`（両方を揃えて更新する） |
 | 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs`, `tests/usage_limits.rs`, `tests/webui.rs` |
 

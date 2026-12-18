@@ -1,0 +1,29 @@
+# searchMCP の systemd ユーザーユニット（例。個人で使う前提）
+# 配置: ~/.config/systemd/user/searchmcp.service
+# 秘密情報（EXA_API_KEY など）は ~/.config/searchmcp/env に書く（deploy/env.example 参照）
+# 手順: deploy/install-user.md
+[Unit]
+Description=searchMCP (MCP search server with usage limits)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/searchmcp serve
+# 同じマシンのクライアントだけが使う前提。LAN から使うなら 0.0.0.0:8787 にする
+Environment=SEARCHMCP_BIND=127.0.0.1:8787
+# CLI の既定と同じ場所にしておく（`searchmcp client add` を --data-dir なしで使えるように）
+Environment=SEARCHMCP_DATA_DIR=%h/.local/share/searchmcp
+EnvironmentFile=-%h/.config/searchmcp/env
+Restart=on-failure
+RestartSec=5
+
+# 停止時は進行中の検索の確定を待つ
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -26,7 +26,10 @@
 | `*-x86_64-pc-windows-msvc.zip` | Windows x86_64 |
 | `*-aarch64-apple-darwin.tar.gz` | macOS（Apple Silicon） |
 
-Proxmox VE の LXC に systemd サービスとして入れる手順は [deploy/install-lxc.md](deploy/install-lxc.md) にあります。
+Linux でサービスとして動かす手順:
+
+- 個人で使う（自分のユーザーで `systemctl --user`）: [deploy/install-user.md](deploy/install-user.md)
+- 専用ユーザーのシステムサービス（Proxmox VE の LXC など）: [deploy/install-lxc.md](deploy/install-lxc.md)
 
 ソースからビルドする場合:
 
