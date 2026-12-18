@@ -52,11 +52,11 @@
 | 用途 | クレート | 理由・指示書からの変更 |
 |---|---|---|
 | ランタイム / HTTP | tokio, axum 0.8 | 指示書どおり |
-| MCP | rmcp 3.9（server, macros, transport-streamable-http-server） | 指示書どおり |
+| MCP | rmcp 3.9（server, transport-streamable-http-server） | 指示書どおり |
 | HTTPクライアント | reqwest 0.13（rustls） | 指示書どおり |
 | DB | rusqlite 0.41（bundled） | 静的リンクが容易。DBアクセスは小規模なので、接続1本を Mutex で守り `spawn_blocking` で呼ぶ（プールは不要） |
 | テンプレート | askama 0.16 | 指示書どおり |
-| 静的ファイル | rust-embed 8 | htmx と uPlot（約50KB の軽量グラフ）をリポジトリに同梱して埋め込む |
+| 静的ファイル | rust-embed 8 | 自前の `app.css` と `app.js` だけを埋め込む（htmx・グラフライブラリは使わない。7章参照） |
 | 日時 | chrono, chrono-tz | タイムゾーン付きで日次・月次の境界を計算する。時刻は `Clock` trait で注入する |
 | 認証 | argon2, rand, sha2, subtle | トークンは SHA-256 で保存し、`subtle` で定数時間比較する（トークンは高エントロピーなので argon2 は不要。argon2 は管理者パスワードだけに使う） |
 | セッション | 自前実装（`sessions` テーブル） | tower-sessions を入れるほどの規模ではなく、CSRF トークンを同じ行に持てるため |
@@ -288,22 +288,25 @@ call_tool → 緊急停止 / クライアントの一時停止 / ツールが有
 - `EventHub::emit(Event)`（`notify/`）: events テーブルへの記録と重複の抑制（同じキーを期間内は回数だけ増やす）を行い、新しいイベントだけを登録済みの `Notifier`（外部の通知先）へ転送する。将来 Matrix を足すときは `Notifier` を実装して `with_sink` で登録するだけで済む
 - 7.1節の「プロバイダ別月次予算」は providers テーブルに持つ
 
-## 6. ディレクトリ構成（予定）
+## 6. ディレクトリ構成
 
 ```
 src/
-  main.rs  config.rs  clock.rs  service.rs  error.rs
-  db/        mod.rs, migrations.rs, queries/*.rs
+  main.rs  lib.rs  app.rs  config.rs  cli.rs  clock.rs
+  db/        mod.rs, migrations.rs, migrations/*.sql, defaults.rs, clients.rs, providers.rs, history.rs, stats.rs
   providers/ mod.rs, exa.rs
-  usage/     mod.rs（ledger, limits, period 計算）
-  mcp/       mod.rs（ServerHandler 実装、ツール定義、出力整形）
-  auth/      mod.rs（トークン、パスワード、セッション、CSRF、ログイン試行の制限）
+  service/   mod.rs（ツール呼び出しの流れ）, args.rs（引数の正規化）
+  usage/     mod.rs（ledger, limits）, period.rs（日次・月次の境界）
+  mcp/       mod.rs（ServerHandler 実装、ツール定義）, format.rs（出力整形）
+  auth/      mod.rs（クライアントトークンの発行・照合）
   notify/    mod.rs
-  web/       mod.rs, handlers/*.rs
+  web/       mod.rs（ルーティング、認証、CSRF）, session.rs（パスワード、セッション、ログイン試行の制限）,
+             dashboard.rs, clients.rs, history.rs, settings.rs, connect.rs, login.rs, fmt.rs
 templates/   askama テンプレート
-static/      htmx.min.js, uplot.min.js, app.css
+static/      app.css, app.js
 tests/       wiremock を使った結合テスト
-deploy/      systemd ユニット、LXC への導入手順
+deploy/      systemd ユニット（システム用・ユーザー用）、Podman Quadlet、導入手順
+Containerfile  コンテナイメージ（Podman / Docker）
 ```
 
 ## 7. WebUI（段階5で確定）

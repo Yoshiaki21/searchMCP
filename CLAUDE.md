@@ -41,9 +41,9 @@
 ### 2. 技術スタック
 （決定した技術要素を都度追記。バージョンも明記）
 
-- 言語/フレームワーク: Rust 1.99、tokio、axum 0.8、rmcp 3.9（Streamable HTTP）
+- 言語/フレームワーク: Rust stable（edition 2024。CI・リリースも stable を使う）、tokio、axum 0.8、rmcp 3.9（Streamable HTTP）
 - DB: SQLite（rusqlite 0.41 bundled。接続1本を Mutex で守る。小規模なのでプールは不要）
-- 主要ライブラリ: reqwest 0.13（rustls）、askama 0.16、rust-embed 8、chrono-tz、argon2 0.6、wiremock（テスト用）
+- 主要ライブラリ: reqwest 0.13（rustls。証明書は OS のストアを使う）、askama 0.16、rust-embed 8、chrono-tz、argon2 0.6、clap 4、directories 6（データディレクトリの既定）、wiremock（テスト用）
 - WebUI: askama ＋ プレーンなフォーム（POST→リダイレクト）＋ 最小限の自前JS ＋ サーバ側SVGのグラフ（htmx・グラフライブラリは不採用。外部JSの同梱・更新が不要で、JSなしでも動き、CSPを厳しくできるため）
 
 ### 3. ディレクトリ構造 / Critical Paths（最重要）
@@ -59,7 +59,7 @@
 | DBアクセスの入口 | `src/db/mod.rs` の `Db::call`（spawn_blocking で実行） |
 | ルーティング・共有状態 | `src/app.rs`（`AppState`, `router`） |
 | 時刻の注入（テスト用） | `src/clock.rs`（`Clock` trait、`ManualClock`） |
-| 起動処理 | `src/main.rs`（仮押さえの掃除、graceful shutdown） |
+| 起動処理 | `src/main.rs`（仮押さえの掃除、履歴・セッションの定期削除（1時間ごと）、graceful shutdown） |
 | プロバイダの共通型・trait・単価計算 | `src/providers/mod.rs` |
 | Exa固有の処理（lite対応パラメータ一覧、エラー判定、単価の既定値） | `src/providers/exa.rs` |
 | ツール呼び出しの流れ（状態確認→仮押さえ→呼び出し→確定/解放→履歴→イベント、事後の振り替え） | `src/service/mod.rs` |
@@ -72,10 +72,10 @@
 | LLM向けの返り値の整形 | `src/mcp/format.rs` |
 | `/mcp` の認証（Bearer / URLトークン） | `src/app.rs`, `src/auth/mod.rs` |
 | クライアント管理CLI（`searchmcp client add/list/rotate`） | `src/cli.rs`, `src/config.rs` |
-| クライアント・プロバイダ・設定のDBアクセス | `src/db/clients.rs`, `src/db/providers.rs` |
+| クライアント・プロバイダ・設定のDBアクセス | `src/db/clients.rs`, `src/db/providers.rs`（設定の `get_setting` / `set_setting` も providers.rs） |
 | WebUIのルーティング・認証ミドルウェア・CSRF付きフォーム（`Posted`）・共通レイアウト | `src/web/mod.rs` |
 | 管理者パスワード・セッション・ログイン試行制限 | `src/web/session.rs` |
-| 各画面のハンドラ | `src/web/{dashboard,clients,history,settings,connect,login}.rs` |
+| 各画面のハンドラ | `src/web/{dashboard,clients,history,settings,connect,login}.rs`（リミット・保持期間・プロバイダ・パスワード変更は settings.rs、/setup は login.rs） |
 | 金額・日時の表示と入力の変換 | `src/web/fmt.rs` |
 | 画面のテンプレート（askama） | `templates/*.html`（`base.html` が共通レイアウト） |
 | CSS / JS（バイナリに埋め込み） | `static/app.css`, `static/app.js` |
@@ -86,7 +86,7 @@
 | 個人利用の systemd ユーザーサービス（`systemctl --user`） | `deploy/searchmcp-user.service`, `deploy/install-user.md`（データは CLI 既定と同じ `~/.local/share/searchmcp`。`--data-dir` なしで CLI を使えるため） |
 | コンテナイメージ・Podman Quadlet（rootless、`systemctl --user`） | `Containerfile`, `.dockerignore`（Podman も読むので1つで済む）, `deploy/searchmcp.container`, `deploy/install-podman.md`（イメージは手元ビルドの `localhost/searchmcp`。ランタイムは debian-slim：reqwest が OS の証明書ストアを使うため） |
 | 各クライアントの接続設定例 | `README.md` と `src/web/connect.rs`（両方を揃えて更新する） |
-| 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs`, `tests/usage_limits.rs`, `tests/webui.rs` |
+| 結合テスト（wiremockでExaを模擬、rmcpクライアントで接続） | `tests/common/mod.rs`, `tests/mcp_e2e.rs`, `tests/usage_limits.rs`, `tests/webui.rs`（起動・マイグレーションの確認は `tests/skeleton.rs`） |
 
 ### 4. 設計方針・規約
 （命名規則、レイヤー分離の考え方、避けているパターンなど）
@@ -115,6 +115,7 @@ cargo run -- --data-dir ./data client add opencode      # クライアント作�
 cargo test                                              # テスト
 cargo clippy --all-targets -- -D warnings && cargo fmt --check   # CIと同じチェック
 cargo zigbuild --release --target x86_64-unknown-linux-musl     # LXC用の静的バイナリ（zig と cargo-zigbuild が必要）
+podman build -t localhost/searchmcp:latest .                    # コンテナイメージ（Docker は -f Containerfile を付ける）
 ```
 
 ### 6. 既知の制約・注意点
