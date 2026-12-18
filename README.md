@@ -29,6 +29,7 @@
 Linux でサービスとして動かす手順:
 
 - 個人で使う（自分のユーザーで `systemctl --user`）: [deploy/install-user.md](deploy/install-user.md)
+- 個人で使う（rootless Podman のコンテナを Quadlet で `systemctl --user` に載せる）: [deploy/install-podman.md](deploy/install-podman.md)
 - 専用ユーザーのシステムサービス（Proxmox VE の LXC など）: [deploy/install-lxc.md](deploy/install-lxc.md)
 
 ソースからビルドする場合:

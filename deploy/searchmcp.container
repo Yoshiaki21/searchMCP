@@ -1,0 +1,25 @@
+# searchMCP の Podman Quadlet ユニット（例。rootless・個人で使う前提）
+# 配置: ~/.config/containers/systemd/searchmcp.container
+# 秘密情報（EXA_API_KEY など）は ~/.config/searchmcp/env に書く（deploy/env.example 参照）
+# 手順: deploy/install-podman.md
+[Unit]
+Description=searchMCP (MCP search server with usage limits, Podman)
+
+[Container]
+ContainerName=searchmcp
+Image=localhost/searchmcp:latest
+# 同じマシンのクライアントだけが使う前提。LAN や他のコンテナから使うなら 8787:8787 にする
+PublishPort=127.0.0.1:8787:8787
+# データ（SQLite）は名前付きボリュームに置く
+Volume=searchmcp-data:/data
+EnvironmentFile=%h/.config/searchmcp/env
+# 停止時は進行中の検索の確定を待つ
+PodmanArgs=--stop-timeout=30
+
+[Service]
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target
