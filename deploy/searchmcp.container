@@ -12,6 +12,8 @@ Image=registry.gskraft.com/searchmcp:latest
 PublishPort=127.0.0.1:8787:8787
 # データ（SQLite）は/dataフォルダに置く
 Volume=/home/lucifar/data/searchmcp-data/:/data:Z
+# 追加: ホストの自分(lucifar)をコンテナ内のsearchmcpユーザー(UID/GID 10001)に対応させる
+UserNS=keep-id:uid=10001,gid=10001
 
 EnvironmentFile=%h/.config/searchmcp/env
 # 停止時は進行中の検索の確定を待つ
