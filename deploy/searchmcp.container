@@ -7,11 +7,12 @@ Description=searchMCP (MCP search server with usage limits, Podman)
 
 [Container]
 ContainerName=searchmcp
-Image=localhost/searchmcp:latest
+Image=registry.gskraft.com/searchmcp:latest
 # 同じマシンのクライアントだけが使う前提。LAN や他のコンテナから使うなら 8787:8787 にする
 PublishPort=127.0.0.1:8787:8787
-# データ（SQLite）は名前付きボリュームに置く
-Volume=searchmcp-data:/data
+# データ（SQLite）は/dataフォルダに置く
+Volume=/home/lucifar/data/searchmcp-data/:/data:Z
+
 EnvironmentFile=%h/.config/searchmcp/env
 # 停止時は進行中の検索の確定を待つ
 PodmanArgs=--stop-timeout=30

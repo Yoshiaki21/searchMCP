@@ -10,7 +10,7 @@ Podman 5.0 以降を前提にしています（Quadlet は 4.4 から使えま�
 
 | もの | 場所 |
 |---|---|
-| イメージ | `localhost/searchmcp:latest`（手元でビルドする） |
+| イメージ | `registry.gskraft.com/searchmcp:latest`（手元でビルドする） |
 | Quadlet ユニット | `~/.config/containers/systemd/searchmcp.container` |
 | 環境変数（APIキーなど） | `~/.config/searchmcp/env` |
 | データ（SQLite） | 名前付きボリューム `searchmcp-data`（コンテナ内の `/data`） |
@@ -22,7 +22,7 @@ Podman 5.0 以降を前提にしています（Quadlet は 4.4 から使えま�
 ```bash
 git clone --branch v0.1.1 https://github.com/Yoshiaki21/searchMCP.git   # 最新タグを指定
 cd searchMCP
-podman build -t localhost/searchmcp:latest .
+podman build -t registry.gskraft.com/searchmcp:latest .
 ```
 
 初回は Rust のビルドがあるので数分かかります。
