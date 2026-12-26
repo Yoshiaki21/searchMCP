@@ -23,7 +23,7 @@ pub const TYPE_AUTO: &str = "auto";
 pub const TYPE_DEEP: &str = "deep";
 pub const TYPE_CONTENTS: &str = "contents";
 
-/// `type: "lite"` が受け付けるパラメータ（指示書 5.4節、公式 Search API リファレンス 2026-11-08 確認）。
+/// `type: "lite"` が受け付けるパラメータ（指示書 5.4節、公式 Search API リファレンス 2026-12-26 確認）。
 /// トップレベルはキー名、`contents` 配下は `contents.<key>` で表す。
 /// この一覧にないパラメータを1つでも含むリクエストは、送信前に auto へ振り替える。
 pub const LITE_ALLOWED_PARAMS: &[&str] = &[
@@ -45,6 +45,7 @@ pub const LITE_ALLOWED_PARAMS: &[&str] = &[
     "endPublishedDate",
     "moderation",
     "compliance",
+    "decisions",
 ];
 
 /// Exa の maxAgeHours の上限

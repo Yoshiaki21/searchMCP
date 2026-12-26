@@ -36,7 +36,7 @@
 
 - 目的: ローカルLLMに検索能力を与えるMCPサーバ（Rust・単一バイナリ）。Exaの使用額を自前で計測し、上限を超えたら止める
 - 想定ユーザー: 個人1名。複数のMCPクライアント（OpenCode / Goose / Cline / Open WebUI / Claude Code）が同時に接続する
-- 仕様の正本: `searchMCP_指示書.md`（第2.1版）。設計の確定版: `docs/design.md`
+- 仕様の正本: `searchMCP_指示書.md`（第2.2版）。設計の確定版: `docs/design.md`
 
 ### 2. 技術スタック
 （決定した技術要素を都度追記。バージョンも明記）

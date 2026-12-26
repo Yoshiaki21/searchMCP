@@ -1,6 +1,6 @@
 # searchMCP 設計書（段階1: 調査と設計の確定）
 
-作成日: 2026-11-08 / 対象: 指示書 第2.1版
+作成日: 2026-11-08 / 更新日: 2026-12-26 / 対象: 指示書 第2.2版
 
 ## 1. 3章の再確認結果
 
@@ -8,7 +8,7 @@
 
 ### 1.1 指示書どおりだった項目
 
-- `lite` が受け付けるパラメータは5.4節の一覧と完全に一致（`query`, `objective`, `userIdentifier`, `metadata`, `category`, `numResults`, `contents.highlights`, `contents.text`, `contents.snapshotAsOf`, `userLocation`, `include/excludeDomains`, `start/endPublishedDate`, `moderation`, `compliance`）。一覧外のパラメータを含むリクエストは拒否される
+- `lite` が受け付けるパラメータは5.4節の一覧と完全に一致（`query`, `objective`, `userIdentifier`, `metadata`, `category`, `numResults`, `contents.highlights`, `contents.text`, `contents.snapshotAsOf`, `userLocation`, `include/excludeDomains`, `start/endPublishedDate`, `moderation`, `compliance`, `decisions`）。`decisions` は2026-12-02に追加（1.5節）。一覧外のパラメータを含むリクエストは拒否される
 - `additionalQueries` は1〜10件で、deep系の検索タイプでのみ有効
 - `warnings` は `code` / `path` / `message`、`notices` はそれに任意の `details` が加わる。前者はモデルに渡さず、後者は渡す（公式の推奨どおり）
 - `costDollars`: `total` と、`search` / `summary` / `contents` の内訳。検索タイプによっては `total` しか返らない
@@ -17,14 +17,14 @@
 - `company` / `people` カテゴリでは公開日の絞り込みが使えない。`people` カテゴリでは `excludeDomains` も使えない
 - 非推奨・廃止パラメータ（`livecrawl`, `numSentences`, `highlightsPerUrl`, `startCrawlDate`/`endCrawlDate`）
 - 単価: lite $4、auto $7、deep $12（いずれも1,000リクエストあたり、10件まで）。11件目以降は1,000件あたり $1、要約は1,000ページあたり $1、Contents は1,000ページあたり $1（コンテンツ種別ごと）
-- 無料枠: 毎月1日に $10 にリセット
+- 無料枠: 毎月 $10（繰り越しなし）。ほかにオンボーディング完了時に一度だけ $10 のボーナス（失効しない）
 
 ### 1.2 指示書と異なっていた項目（実態に合わせる）
 
 | 項目 | 指示書 | 実態 | 対応 |
 |---|---|---|---|
-| deep の所要時間 | 4〜12秒 | 4〜15秒 | 既定タイムアウト60秒のままで問題なし |
-| レート制限 | 無料枠は10QPS、従量課金は最大25QPS | 従量課金も既定は10QPS（30日以内に$1,000以上購入した場合だけ25QPS）。**deep系は5QPS**、`/contents` は100QPS。チーム単位の制限 | 実装への影響なし（429は解放扱い） |
+| deep の所要時間 | 4〜12秒 | 3〜12秒（2026-12-26 料金ページ） | 既定タイムアウト60秒のままで問題なし |
+| レート制限 | 無料枠は10QPS、従量課金は最大25QPS | プラン別・チーム単位。`/search` は Starter 10 / Developer 25 / Growth 50 QPS、**deep系は 5 / 12 / 25 QPS**、`/contents` は100QPS（2026-12-26 確認） | 実装への影響なし（429は解放扱い） |
 | `maxAgeHours` の範囲 | 記載なし | -1〜720（0は常に取得し直し、-1は常にキャッシュ） | ツール引数を0〜720に制限する |
 | `deep-lite` | 使わない | 存在する（$12、約4秒） | 指示書どおり使わない |
 | `/contents` の `statuses` | URLごと | `id` / `status`（`success` か `error`）/ `source`（`cached` か `crawled`）/ `error{tag, httpStatusCode}` | URLごとの理由として tag を返す |
@@ -46,6 +46,18 @@
 | クライアントごとの tools/list | `ServerHandler::list_tools` / `call_tool` を自前で実装し、そのリクエストのクライアントの設定に応じて絞り込む |
 | Open WebUI | v0.6.31 以降は Streamable HTTP にネイティブ対応。管理画面の External Tools で「Bearer」を選び、キーを入力する |
 | クライアントのタイムアウト | 各クライアントの設定方法は段階6で README を書くときに調べる |
+
+### 1.5 再確認（2026-12-26）
+
+指示書第2.2版の改訂に合わせて公式ドキュメントと再照合した。実装の変更は `LITE_ALLOWED_PARAMS` への `decisions` の追加だけ。
+
+- `lite` の受け付けパラメータに `decisions`（Exa Decisions、2026-12-02）が加わった。searchMCPでは使わないが、事前判定の一覧を公式と揃えるため追加した
+- Dynamic Highlights が正式版・既定動作になった（2026-12-16）。`highlights.dynamic` / `verbosity` と `Exa-Beta` ヘッダは廃止。`highlights.maxCharacters` は引き続き有効なので、リクエストの組み立ては変えない（Searchリファレンスにはまだベータの記述が残っており、公式内で食い違っている）
+- Snapshot が正式版になった（2026-12-22。`contents.snapshotAsOf`）。使わないので影響なし
+- 504（処理期限の超過）が明記された。課金の記載はないため、既存の500番台の扱い（`BillingHint::Unknown`）のままでよい
+- `resolvedSearchType` はレスポンスのスキーマに非推奨として残っている（空文字のことがある）。読まないので影響なし
+- `category` 自体が legacy 扱いになり、`pdf` / `github` / `tweet` は列挙から消えた。使わないので影響なし
+- 料金ページは「10件までの結果を含む」とだけ書き、本文とハイライトが含まれるかは明記していない。実コストは `costDollars.total` を優先するので、見積もりの式は変えない
 
 ## 2. クレート選定
 
