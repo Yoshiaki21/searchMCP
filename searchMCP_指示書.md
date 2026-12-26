@@ -1,9 +1,19 @@
 # searchMCP 実装指示書（Claude Code向け）
 
 作成日: 2026-10-03
-改訂日: 2026-11-08（第2.1版）
+改訂日: 2026-12-26（第2.2版）
 
 ## 0. 改訂履歴
+
+### 第2.2版（2026-12-26）
+
+2026-12-26時点の公式ドキュメント（Search / Get Contents リファレンス、料金、Billing、変更履歴）と照合し、記述を更新した。実装方針の変更はない。
+
+- `lite` が受け付けるパラメータに `decisions`（2026-12-02追加）を加えた（5.4節）
+- Dynamic Highlights が正式版になり既定動作になった（2026-12-16）ため、ハイライトのベータ機能に関する記述を改めた（5.4節）
+- `deep` の所要時間を公式の「3〜12秒」に改めた（3章、6.3節）
+- 無料枠とレート制限の記述を現行のプラン別の内容に改めた（5.2節）
+- 変更履歴の参照先URLを改めた（3章）
 
 ### 第2.1版（2026-11-08）
 
@@ -65,12 +75,12 @@ Exaの無料枠はリクエスト数ではなく**金額（ドル）**で決ま�
 
 以下はこの指示書の改訂時点（2026-11-08）で、公式ドキュメントと料金ページをもとに整理した内容である。【確認済み】と付けた項目は第2.1版で公式ドキュメントにより確認したもの。**着手前に公式ドキュメントで再確認し、指示書と食い違っていたら実態に合わせ、差分を報告すること。**
 
-- Exa APIの現行仕様（https://exa.ai/docs 、索引は https://exa.ai/docs/llms.txt 、変更履歴は https://exa.ai/docs/changelog/pricing-update ）
+- Exa APIの現行仕様（https://exa.ai/docs 、索引は https://exa.ai/docs/llms.txt 、変更履歴は https://exa.ai/docs/changelog ）
   - `/search` と `/contents` のリクエスト／レスポンス形式
   - 検索の `type`: `lite` / `auto` / `deep` が推奨。`fast` / `instant` / `deep-reasoning` は旧仕様（動作はするが使わない）
   - 【確認済み】`lite` が受け付けるパラメータの一覧（5.4節）。一覧外のパラメータを1つでも指定すると `400` で拒否される。着手時に一覧が変わっていないか再確認すること
   - 【確認済み】`lite` はページ本文をExaのキャッシュから返し、その場では取得しない。`contents.maxAgeHours` は `lite` では使えない
-  - 【確認済み】`additionalQueries` は1〜10件で、deep系の検索タイプでのみ有効。`deep` の所要時間は公式で4〜12秒
+  - 【確認済み】`additionalQueries` は1〜10件で、deep系の検索タイプでのみ有効。`deep` の所要時間は公式で3〜12秒（第2.2版で更新）
   - 【確認済み】レスポンスの `warnings` / `notices` 配列の構造（6.6節）
   - 【確認済み】レスポンスの `costDollars` は、`total`（推定合計コスト、浮動小数）と、エンドポイントにより `search` / `summary` / `contents` の内訳を持つ。検索タイプによっては `total` しか返らない
   - 【確認済み】エラーは `requestId`、人間向けの `error`、機械向けの `tag` を返す。ステータスで先に分岐し、未知の `tag` は補足情報として扱う。レート制限は `429`（`Retry-After` があれば従う）、クレジット切れ・予算超過は `402`
@@ -167,8 +177,8 @@ traitが持つべき責務:
 | Contents | 1,000ページあたり1ドル（コンテンツ種別ごと） |
 
 - 検索1回につき10件分の本文とハイライトは料金に含まれる
-- 無料枠は毎月10ドル分のクレジット（支払い方法の登録不要）。ほかに初回登録時のボーナスクレジットがある
-- 無料枠のレート制限は毎秒10クエリ。従量課金プランは最大毎秒25クエリ
+- 無料枠（Starter）は毎月10ドル分のクレジット（支払い方法の登録不要。繰り越されず、10ドルを超えて貯まらない）。ほかにオンボーディング完了時に一度だけ10ドルのボーナスがあり、こちらは失効しない
+- レート制限はチーム単位（全APIキーの合計）。`/search` は Starter 10 / Developer 25 / Growth 50 QPS、deep系（`deep-lite` / `deep` / `deep-reasoning`）は 5 / 12 / 25 QPS、`/contents` は 100 QPS。Developer は30日以内に1,000ドル以上購入すると90日間 50 QPS になる
 - 旧仕様の `fast` / `instant` / `deep-reasoning` は単価表に含めない（使わないため）
 - **単価表はハードコードしない。** 既定値としてDBに投入し、WebUIから編集できるようにする（料金は年に何度も改定されている）
 
@@ -202,10 +212,11 @@ Brave Searchなどを追加するときに、traitの実装を1ファイル足�
 | `userLocation` | 使わない（将来用） |
 | `moderation` | 使わない（将来用） |
 | `objective` / `userIdentifier` / `metadata` / `contents.snapshotAsOf` / `compliance` | 使わない |
+| `decisions` | 使わない（第2.2版で追加。2026-12-02に追加されたExa Decisions） |
 
 - この一覧にないパラメータ（`contents.summary`、`contents.extras`、`contents.maxAgeHours`、`livecrawlTimeout`、`outputSchema`、`stream`、`additionalQueries` など）を1つでも含むと `400` になる
 - 一覧は `providers/exa.rs` の1か所に定数として持ち、6.5節の事前判定に使う
-- ハイライトのベータ機能（`highlights.verbosity` / `highlights.dynamic`）は使わない（専用ヘッダが必要で、`maxCharacters` と併用できないため）
+- 【第2.2版で変更】Dynamic Highlights は2026-12-16に正式版となり、全リクエストの既定動作になった。`highlights.verbosity` / `highlights.dynamic` と専用ヘッダ（`Exa-Beta`）は廃止されたので送らない。ハイライトの長さは引き続き `highlights.maxCharacters`（結果1件あたり）で指定する
 
 #### 【第2.1版で追加】カテゴリとフィルタの組み合わせ制約
 
@@ -268,7 +279,7 @@ Brave Searchなどを追加するときに、traitの実装を1ファイル足�
 | `additional_queries` | | 追加で調べる観点のクエリ（上限は設定値、既定3。Exaの上限を超えないこと） |
 
 - 常に `deep` で検索する
-- 所要時間が長い（公式では4〜12秒）ので、プロバイダ呼び出しのタイムアウトは設定値（既定60秒）にする
+- 所要時間が長い（公式では3〜12秒）ので、プロバイダ呼び出しのタイムアウトは設定値（既定60秒）にする
 - 7.1節のDeep専用回数リミットの対象になる
 
 ### 6.4 `web_fetch`
